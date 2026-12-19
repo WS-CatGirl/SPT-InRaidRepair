@@ -30,7 +30,7 @@
   - 对应技能与智力的等级共同降低上限损耗、卢布价格与套件消耗（默认合计减免上限 50%）。
 - **经验**：按实际恢复的耐久给对应技能经验；智力获得一份小额经验。每件物品每局与每局总计分别设经验上限。免费修理不给经验。
 - **范围**：只在战局内出现；耐久已满不出现入口；耐久为 0 可以修。只能修自己的物品（背包/容器/地面/仓库中的物品不会出现入口，拖拽也只接受自己携带的目标）。
-- **不修改存档文件、不新增持久化**：免费冷却/次数、经验上限等运行状态只保存在内存中，新战局自动重置；耐久、上限、套件资源、卢布与技能变化完全通过游戏正常的战局存档流程保存。兼容 Fika？未做支持，见「限制与未验证内容」。
+- **不修改存档文件、不新增持久化**：免费冷却/次数、经验上限等运行状态只保存在内存中，新战局自动重置；耐久、上限、套件资源、卢布与技能变化完全通过游戏正常的战局存档流程保存。**Fika 兼容性**：未支持，见[限制与未验证内容](#限制与未验证内容)。
 
 ## 安装
 
@@ -220,10 +220,10 @@
 
 ```powershell
 # 服务端（根目录工程，目标 net10.0）
-dotnet build .\InRaidRepair.csproj -c Release -p:SptDir="E:\Escape From Takov\SPT_Runtime"
+dotnet build .\InRaidRepair.csproj -c Release -p:SptDir="<SPT_Runtime 路径>"
 
 # 客户端（目标 netstandard2.1，BepInEx 5）
-dotnet build .\client\InRaidRepair.Client\InRaidRepair.Client.csproj -c Release -p:GameDir="E:\Escape From Takov"
+dotnet build .\client\InRaidRepair.Client\InRaidRepair.Client.csproj -c Release -p:GameDir="<游戏目录>"
 ```
 
 - `SptDir` 默认 `..\SPT_Runtime`，`GameDir` 默认从客户端工程向上四级；目录结构不同请用参数覆盖。
@@ -250,7 +250,7 @@ client/InRaidRepair.Client/
 
 ### 客户端侧关键点（给维护者）
 
-- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，当战局内、配置启用、玩家自己的受支持物品组内有损坏部件且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用（不再要求物品已检查，也不限制背包界面类型）；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路与三个 Harmony 切入点参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式；具体补丁代码由本项目自行编写，未复制其源代码。
+- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，当战局内、配置启用、玩家自己的受支持物品组内有损坏部件且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用（不再要求物品已检查，也不限制背包界面类型）；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路与三个 Harmony 切入点参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式；具体补丁代码由本项目自行编写。参考说明见[「许可、参考来源与特别感谢」](#许可参考来源与特别感谢)。
 - 原生拖拽使用的 `RepairItemContext` 不在此入口启用范围内；拖拽仍走 `ItemView.ProcessItem` 的自有路径。
 - 拖拽：Harmony Prefix `ItemView.ProcessItem` 在原生容器接收/取消之前处理携带的 `RepairKit`；目标物品视图由 `pointerEnter`、`pointerCurrentRaycast` 以及鼠标位置处的 `EventSystem.RaycastAll` 多路解析，优先选第一个兼容的可修目标，修复拖拽时偶尔丢失目标的问题；`CanInteract` 在兼容目标上强制返回 `true` 以允许高亮；`dragItemContext.DragCancelled()` 取消原生拖放。
 - 维修范围：`Armor`、`Headwear`、`ArmorPlate`、`FaceCover` 都继承自 `ArmoredEquipment`；枪械必须是 `Weapon`（近战 `Knife` 不继承 `Weapon`，因此被排除）。维修数据来自 `RepairableComponent.Durability/MaxDurability`。`RepairService.GetRepairParts` / `CollectRepairComponents` 负责护甲/头盔/面具的整组部件收集与去重，`RepairPartQuote` 保存每个部件自己的上限地板、价格、恢复量与损耗；`ComputeQuote` 汇总为整组 `RepairQuote`，`ApplyQuote` 再逐件写回。枪械只使用自身的 `RepairableComponent`。
@@ -260,21 +260,27 @@ client/InRaidRepair.Client/
 ## 限制与未验证内容
 
 - **只支持单机（离线）模式**；不承诺 Fika 联机。Fika 未安装也未测试。如果安装 Fika，本模组没有专门同步逻辑，客户端本地修改可能造成不同步；请勿在联机使用后反馈“无效”。
-- **与 SAIN、SVM、NoInsureFilter、KmyTarkovApi、ConfigurationManager 等的兼容性**：开发机环境同时装有这些模组，启动加载未报错；但没有做每个模组的专项交互回归测试。若你的组合出现冲突，请附带 `BepInEx\LogOutput.log` 与复现步骤报告。
-- **验证状态（2026-12-19）**：
-  - 已完成：服务端 Release 编译；客户端 Release 编译（多部件整组修复版 0 错误、9 个 CS0618 警告）；服务端通过 SPT 4.1.6 ModValidator 加载并写入加载日志；客户端由 BepInEx 加载、Harmony 补丁成功应用、默认配置生成。右键修复版（客户端 DLL 58,368 字节，SHA-256 `22B50C4882186562…`）在 17:01 左右成功加载；修复后的右键入口曾由用户在战局内验证：插板可右键修理、枪械拖拽可修、右键入口当时仍缺失。
-  - **本次多部件整组修复版**：新增枪械/头盔/面具右键入口、带插板护甲的整组报价与修复、部件明细预览及面具/面罩支持；客户端 DLL 60,928 字节，SHA-256 `9266585106700944…`，已重新编译并部署。17:46 的 BepInEx 日志确认 `Loading [InRaidRepair 1.0.0]`、`Harmony patches applied.` 与 KmyTarkovConfiguration 的 `CRC32:63F95BC9`，启动日志没有 InRaidRepair 异常。**尚未完成**：本次版本在战局内对枪械右键、带插板护甲整件修复、头盔/面具/面罩及多部件滑块预览的真实人工回归；自动化桌面工具对游戏窗口的访问授权请求仍然超时，未能进入战局操作。请按上面的「使用方法」自测并先备份存档。
-  - 使用 `InGameStatus.InRaid` 会触发游戏程序集的 CS0618 “已过时”编译警告（9 处），目前仍能正常工作；若未来 SPT 更新引入更严格的战局判断 API，需要替换。
-- 本模组的滑块窗口为 Unity IMGUI 运行时绘制（非原生 UI Prefab），字体使用系统动态字体（微软雅黑/黑体/Arial），在 4K 或非标准 HUD 缩放下的精确外观未做广泛测试。
+- **与 SAIN、SVM、NoInsureFilter、KmyTarkovApi、ConfigurationManager 等的兼容性**：在同时装有这些模组的环境中，启动加载未报错；但没有做每个模组的专项交互回归测试。若你的组合出现冲突，请附带 `BepInEx\LogOutput.log` 与复现步骤报告。
+
+### 已验证
+
+- 服务端 Release 编译通过；客户端 Release 编译通过（0 错误，`InGameStatus.InRaid` 产生 9 个 CS0618 过时警告）。
+- 服务端可被 SPT 4.1.6 ModValidator 加载并写入加载日志；客户端可被 BepInEx 加载，Harmony 补丁成功应用并生成默认配置。
+- 实际战局回归（较早的右键修复版本）：防弹插板可通过右键菜单修理；将维修套件拖到枪械上可以完成修理。
+
+### 未验证
+
+- 当前多部件整组修复版本尚未完成战局内人工回归：枪械右键入口、带插板护甲的整件修复、头盔/面具/面罩修复及多部件滑块预览尚未实测。
+- 本模组的滑块窗口为 Unity IMGUI 运行时绘制（非原生 UI Prefab），字体使用系统动态字体（微软雅黑/黑体/Arial）；在 4K 或非标准 HUD 缩放下的精确外观未做广泛测试。
 - 免费冷却基于 `Time.time`（正常游戏时间），不跨战局/不跨进程持久化；重连或异常退出可能让本局免费次数重置——这是内存态设计，避免写入玩家存档。
 - 卢布扣款的极端情形（容器拒绝移除已扣空的堆）会尝试把堆置 0 并刷新，极少数情况下可能留下 0 数量堆而不是被删除；不影响正常游戏存档格式，但请报告。
-- 研发环境为简体中文 Windows + SPT 4.1.6；没有做 Linux/Wine、其他游戏版本或 EFT 更新后的兼容验证。
+- 仅在简体中文 Windows + SPT 4.1.6 下测试；没有做 Linux/Wine、其他游戏版本或 EFT 更新后的兼容验证。使用 `InGameStatus.InRaid` 会触发游戏程序集的 CS0618 “已过时”编译警告，目前仍能正常工作；若未来 SPT 更新引入更严格的战局判断 API，需要替换。
 
-## 备份与回滚（作者自用说明）
+## 备份与回滚
 
-- 部署前若目标目录存在，先整个复制到 `E:\Escape From Takov\work\backup\inraidrepair-deploy-<时间戳>\`。本仓库不包含或修改任何游戏原始 DLL、安全校验/hook/签名校验。
-- 回滚：删除安装章节里的两个模组目录，再重启游戏即可；如果之前有备份，把备份目录放回原位。
-- 部署后回滚不需要改动 `items.json` 或玩家存档。
+- 部署前若目标目录已存在，请将它们完整备份到游戏目录之外的安全位置。本仓库不包含或修改任何游戏原始 DLL、安全校验/签名校验；Harmony 补丁仅用于本模组功能入口。
+- 回滚：删除安装章节里的两个模组目录，然后重启游戏；若之前有备份，将备份目录放回原位。
+- 回滚不需要改动 `items.json` 或玩家存档。
 
 ## 许可、参考来源与特别感谢
 
@@ -295,7 +301,7 @@ client/InRaidRepair.Client/
 
 ### 本项目自行实现的部分
 
-修复滑块与即时预览、多部件报价与逐部件上限地板、技能对上限损耗/价格/套件消耗的减免、智力经验加成、免费修理的冷却/次数限制与更高损耗、卢布“先身上后仓库”的付款顺序、拖拽目标的多路解析、双语 IMGUI 界面与配置双向热加载等，均由本项目自行设计实现。项目源代码由本项目自行编写；没有复制上游的源文件、整段函数、独立模块、二进制文件或资源，也没有包含旧版的便携维修套件/商人商品模块。少量与上游字面相同的短语句是完成相同引擎 API 调用的通用写法（如设置 `SuccessfulResult.New`、遍历 `RepairableComponent`、刷新物品显示）。
+修复滑块与即时预览、多部件报价与逐部件上限地板、技能对上限损耗/价格/套件消耗的减免、智力经验加成、免费修理的冷却/次数限制与更高损耗、卢布“先身上后仓库”的付款顺序、拖拽目标的多路解析、双语 IMGUI 界面与配置双向热加载等，均由本项目自行设计实现。就本次核对所见，项目源代码由本项目自行编写，未发现复制上游源文件、整段函数、独立模块、二进制文件或资源的情况，也没有包含旧版的便携维修套件/商人商品模块。少量与上游字面相同的短语句是完成相同引擎 API 调用的通用写法（如设置 `SuccessfulResult.New`、遍历 `RepairableComponent`、刷新物品显示）。如发现遗漏的实质性相似片段，请通过 Issue 指出，我会核对并补充署名或许可说明。
 
 `Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`
 
@@ -303,4 +309,4 @@ client/InRaidRepair.Client/
 
 特别感谢 **Kirisame dish** 编写并开源旧版 In-Raid Repair。这份公开分享为本项目的右键入口与整组修复设计提供了重要参考；也感谢 SPT、BepInEx 与开源社区的所有作者和贡献者。
 
-> 如果你也想在自己的项目中参考本项目，请先阅读 [Contribution.md](Contribution.md) 中的引用、致谢与许可说明。工程约定与结构还参考了 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
+> 如果你也想在自己的项目中参考本项目，请先阅读 [Contribution.md](Contribution.md) 中的引用、致谢与许可说明。工程约定与结构还参考了 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库（均为作者本人的仓库）。游戏与 SPT 的版权归各自权利人所有。

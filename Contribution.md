@@ -10,7 +10,7 @@
 
 ### 我想引用或参考这个项目
 
-1. **只借鉴思路、行为设计或 API 切入点**：这不需要取得额外许可。我们希望你仍能在 README、致谢或提交信息里注明来源，例如：
+1. **只借鉴思路、行为设计或 API 切入点，且未复制受版权保护的代码表达**：这不需要取得额外许可。我们希望你仍能在 README、致谢或提交信息里注明来源，例如：
 
    ```text
    Reference: logic inspired by WS-CatGirl / SPT-InRaidRepair (https://github.com/WS-CatGirl/SPT-InRaidRepair)
@@ -53,7 +53,7 @@ Thank you for referencing or improving SPT-InRaidRepair. This project itself bui
 
 ### Referencing this project
 
-1. **Borrowing ideas, behavior designs or API hook points:** no extra permission is needed. We still hope you credit the source in your README, acknowledgements or commit message, for example:
+1. **Borrowing ideas, behavior designs or API hook points without copying protected code expression:** no extra permission is needed. We still hope you credit the source in your README, acknowledgements or commit message, for example:
 
    ```text
    Reference: logic inspired by WS-CatGirl / SPT-InRaidRepair (https://github.com/WS-CatGirl/SPT-InRaidRepair)
