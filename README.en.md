@@ -1,8 +1,8 @@
 # SPT-InRaidRepair
 
-[中文](README.md) · [MIT License](LICENSE)
+[中文](README.md) · [Contributing & referencing](Contribution.md) · [MIT License](LICENSE)
 
-An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), designed independently from scratch. It does not modify `items.json`, item templates, traders or player save files; all gameplay runs client-side and reuses the game's own durability, repair-kit, skill and rouble data.
+An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), written and maintained by 白丝小猫娘. It does not modify `items.json`, item templates, traders or player save files; all gameplay runs client-side and reuses the game's own durability, repair-kit, skill and rouble data.
 
 > UI languages: Simplified Chinese / English (follows the game language automatically).
 >
@@ -237,7 +237,7 @@ dotnet build .\client\InRaidRepair.Client\InRaidRepair.Client.csproj -c Release 
 InRaidRepair.csproj               server project (net10.0, excludes client sources)
 Mod.cs                            server IOnLoad + IModMetadata (metadata/log only)
 package.json, config.json         release metadata; server config.json is a placeholder
-LICENSE, README.md, README.en.md
+LICENSE, README.md, README.en.md, Contribution.md
 client/InRaidRepair.Client/
   InRaidRepair.Client.csproj      client project (netstandard2.1, BepInEx 5)
   Plugin.cs                       BepInPlugin entry: Harmony lifecycle, config polling, UI drawing
@@ -250,7 +250,7 @@ client/InRaidRepair.Client/
 
 ### Client internals (for maintainers)
 
-- Right-click entry: Harmony postfixes on `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive` make the native `EItemInfoButton.Repair` available when in a raid, the mod is enabled, the player's own supported item group has a damaged part and the context is not `RepairItemContext`. Examination and inventory-screen kind are no longer required. A prefix on `BaseItemContextInteractions.ExecuteInteractionInternal` intercepts a click on that button and opens our own `RepairDialog`. The native menu builds, labels and redraws the entry; no `DynamicContextInteraction` is added and no custom UGUI button is created. The entry approach was informed by how the old In-Raid Repair enabled and intercepted the native Repair button; the code here was independently rewritten.
+- Right-click entry: Harmony postfixes on `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive` make the native `EItemInfoButton.Repair` available when in a raid, the mod is enabled, the player's own supported item group has a damaged part and the context is not `RepairItemContext`. Examination and inventory-screen kind are no longer required. A prefix on `BaseItemContextInteractions.ExecuteInteractionInternal` intercepts a click on that button and opens our own `RepairDialog`. The native menu builds, labels and redraws the entry; no `DynamicContextInteraction` is added and no custom UGUI button is created. The entry approach and its three Harmony hook points were informed by how the old In-Raid Repair enabled and intercepted the native Repair button; the patch code here was written by this project without copying upstream source code.
 - The native drag context `RepairItemContext` is deliberately excluded from this entry; dragging still uses our own `ItemView.ProcessItem` path.
 - Dragging: a Harmony prefix on `ItemView.ProcessItem` handles a carried `RepairKit` before the native accept/cancel flow. The target item view is resolved from `pointerEnter`, `pointerCurrentRaycast` and `EventSystem.RaycastAll` at the pointer position; the first compatible repairable target wins, fixing occasional lost targets while dragging. `CanInteract` returns `true` for compatible targets to show the highlight; `dragItemContext.DragCancelled()` cancels the native drag.
 - Supported types: `Armor`, `Headwear`, `ArmorPlate` and `FaceCover` all derive from `ArmoredEquipment`; firearms must be `Weapon` (`Knife` does not derive from `Weapon`, so melee is excluded). Durability comes from `RepairableComponent.Durability` / `MaxDurability`. `RepairService.GetRepairParts` / `CollectRepairComponents` collect and deduplicate the group for armor, helmets and face covers; `RepairPartQuote` stores each part's own max-durability floor, price, restore and loss; `ComputeQuote` aggregates them into the group `RepairQuote`, and `ApplyQuote` writes each part back. Firearms only use their own `RepairableComponent`.
@@ -276,8 +276,31 @@ client/InRaidRepair.Client/
 - Rollback: delete the two mod folders listed under Installation and restart. Restore any backup folders you made.
 - No `items.json` or player-save edit is needed to roll back.
 
-## License and acknowledgements
+## License, references and special thanks
 
-[MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`.
+This project is released under the [MIT License](LICENSE), Copyright © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`.
 
-This project's in-raid repair feature is inspired by [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair) (the older In-Raid Repair v1.1.1 by Kirisame dish, licensed under the **MIT License**): the right-click route keeps the idea of re-enabling the native Repair button and intercepting its execution; the rules, group-repair model, UI, and code here are independently designed and implemented and are not a copy of that project, and no source or binary files from it were copied. `Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`. Project conventions and layout were only informed by the author's own SPT-NoInsureFilter and SPT-NoMagDebuff repositories. Game and SPT rights belong to their respective owners.
+### Referenced project
+
+- Repository: [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair)
+- Earlier name and author: In-Raid Repair v1.1.1 by **Kirisame dish**
+- Upstream license: **MIT License**, Copyright © 2026 Kirisame dish
+
+### What informed this project
+
+After reading the upstream source, this project referenced the following behavior designs and wrote its own implementation:
+
+- **Right-click entry:** making the game's native `EItemInfoButton.Repair` available in raids again, then intercepting the click to open our own repair window. The three Harmony hook points are `ItemContextInteractionsSwitcher.IsActive`, `ItemContextInteractionsSwitcher.IsInteractive` and `BaseItemContextInteractions.ExecuteInteractionInternal`.
+- **Scope of group repair:** firearms handle only themselves; armor, helmets and face protection are handled together with their attached repairable parts (such as ballistic plates and face shields).
+
+### Implemented by this project
+
+The repair slider with live preview, multi-part quotes with a per-part max-durability floor, skill reductions for max-durability loss, price and kit consumption, Intellect XP share, free-repair cooldown/use limits and higher loss, the carried-then-stash rouble payment order, multi-source drag target resolution, bilingual IMGUI and bidirectional config hot-reload were all designed and implemented here. This project's source code was written by this project; no upstream source files, whole functions, standalone modules, binaries or assets were copied, and it does not include the old portable repair-kit/trader item module. A few literal short statements match upstream because they are standard ways to make the same engine API calls (for example setting `SuccessfulResult.New`, iterating `RepairableComponent` or refreshing an item view).
+
+`Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`
+
+### Special thanks
+
+Special thanks to **Kirisame dish** for writing and open-sourcing the old In-Raid Repair. That public sharing was an important reference for this project's right-click entry and group-repair design. Thanks also to all authors and contributors in the SPT, BepInEx and open-source communities.
+
+> If you would like to reference this project in your own work, please first read the attribution, acknowledgement and license notes in [Contribution.md](Contribution.md). Project conventions and layout also referenced repositories such as SPT-NoInsureFilter and SPT-NoMagDebuff. Game and SPT rights belong to their respective owners.

@@ -1,8 +1,8 @@
 # SPT-InRaidRepair
 
-[English](README.en.md) · [许可证 MIT](LICENSE)
+[English](README.en.md) · [贡献与参考指南](Contribution.md) · [许可证 MIT](LICENSE)
 
-适用于 **SPT 4.1.6** 的《逃离塔科夫》战局内维修模组，由零开始独立设计。它不会修改 `items.json`、物品模板、商人或玩家存档文件；所有玩法都在客户端完成，并沿用游戏自身的耐久/维修套件/技能/卢布数据。
+适用于 **SPT 4.1.6** 的《逃离塔科夫》战局内维修模组，由白丝小猫娘编写与维护。它不会修改 `items.json`、物品模板、商人或玩家存档文件；所有玩法都在客户端完成，并沿用游戏自身的耐久/维修套件/技能/卢布数据。
 
 > 界面语言：简体中文 / English（自动跟随游戏语言）。
 >
@@ -237,7 +237,7 @@ dotnet build .\client\InRaidRepair.Client\InRaidRepair.Client.csproj -c Release 
 InRaidRepair.csproj               服务端工程（net10.0，不含客户端源码）
 Mod.cs                            服务端 IOnLoad + IModMetadata（仅日志/元数据）
 package.json, config.json         发布元数据；服务端 config.json 为占位
-LICENSE, README.md, README.en.md
+LICENSE, README.md, README.en.md, Contribution.md
 client/InRaidRepair.Client/
   InRaidRepair.Client.csproj      客户端工程（netstandard2.1，BepInEx 5）
   Plugin.cs                       BepInPlugin 入口：加载/清理 Harmony、生命周期、UI 绘制、配置计时
@@ -250,7 +250,7 @@ client/InRaidRepair.Client/
 
 ### 客户端侧关键点（给维护者）
 
-- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，当战局内、配置启用、玩家自己的受支持物品组内有损坏部件且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用（不再要求物品已检查，也不限制背包界面类型）；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式，代码为独立重写。
+- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，当战局内、配置启用、玩家自己的受支持物品组内有损坏部件且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用（不再要求物品已检查，也不限制背包界面类型）；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路与三个 Harmony 切入点参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式；具体补丁代码由本项目自行编写，未复制其源代码。
 - 原生拖拽使用的 `RepairItemContext` 不在此入口启用范围内；拖拽仍走 `ItemView.ProcessItem` 的自有路径。
 - 拖拽：Harmony Prefix `ItemView.ProcessItem` 在原生容器接收/取消之前处理携带的 `RepairKit`；目标物品视图由 `pointerEnter`、`pointerCurrentRaycast` 以及鼠标位置处的 `EventSystem.RaycastAll` 多路解析，优先选第一个兼容的可修目标，修复拖拽时偶尔丢失目标的问题；`CanInteract` 在兼容目标上强制返回 `true` 以允许高亮；`dragItemContext.DragCancelled()` 取消原生拖放。
 - 维修范围：`Armor`、`Headwear`、`ArmorPlate`、`FaceCover` 都继承自 `ArmoredEquipment`；枪械必须是 `Weapon`（近战 `Knife` 不继承 `Weapon`，因此被排除）。维修数据来自 `RepairableComponent.Durability/MaxDurability`。`RepairService.GetRepairParts` / `CollectRepairComponents` 负责护甲/头盔/面具的整组部件收集与去重，`RepairPartQuote` 保存每个部件自己的上限地板、价格、恢复量与损耗；`ComputeQuote` 汇总为整组 `RepairQuote`，`ApplyQuote` 再逐件写回。枪械只使用自身的 `RepairableComponent`。
@@ -276,8 +276,31 @@ client/InRaidRepair.Client/
 - 回滚：删除安装章节里的两个模组目录，再重启游戏即可；如果之前有备份，把备份目录放回原位。
 - 部署后回滚不需要改动 `items.json` 或玩家存档。
 
-## 许可与致谢
+## 许可、参考来源与特别感谢
 
-[MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`。
+本项目以 [MIT License](LICENSE) 发布，Copyright © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`。
 
-本项目的游戏内维修功能受 [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair)（旧版 In-Raid Repair v1.1.1，作者 Kirisame dish，采用 **MIT License**）的游戏内维修思路与行为设计启发：右键入口沿用“让原生 Repair 按钮重新可用并拦截其执行”的思路；规则、整组修复模型、界面与代码均为独立设计与实现，并非对该项目的复制，没有复制其源码或二进制文件。`Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
+### 参考项目
+
+- 仓库：[WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair)
+- 旧版名称与作者：In-Raid Repair v1.1.1，作者 **Kirisame dish**
+- 上游许可：**MIT License**，Copyright © 2026 Kirisame dish
+
+### 借鉴了什么
+
+阅读上游源码后，本项目在以下行为设计上参考了它，并在自己的实现中重新编写代码：
+
+- **右键入口**：让游戏原生的 `EItemInfoButton.Repair` 在战局内重新可用，再拦截点击并打开自己的维修界面。对应的三个 Harmony 切入点是 `ItemContextInteractionsSwitcher.IsActive`、`ItemContextInteractionsSwitcher.IsInteractive` 与 `BaseItemContextInteractions.ExecuteInteractionInternal`。
+- **整组修复的范围**：枪械只处理自身；护甲、头盔和面具/面罩类物品连同安装在其中的可修部件（如防弹插板、面罩）一起处理。
+
+### 本项目自行实现的部分
+
+修复滑块与即时预览、多部件报价与逐部件上限地板、技能对上限损耗/价格/套件消耗的减免、智力经验加成、免费修理的冷却/次数限制与更高损耗、卢布“先身上后仓库”的付款顺序、拖拽目标的多路解析、双语 IMGUI 界面与配置双向热加载等，均由本项目自行设计实现。项目源代码由本项目自行编写；没有复制上游的源文件、整段函数、独立模块、二进制文件或资源，也没有包含旧版的便携维修套件/商人商品模块。少量与上游字面相同的短语句是完成相同引擎 API 调用的通用写法（如设置 `SuccessfulResult.New`、遍历 `RepairableComponent`、刷新物品显示）。
+
+`Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`
+
+### 特别感谢
+
+特别感谢 **Kirisame dish** 编写并开源旧版 In-Raid Repair。这份公开分享为本项目的右键入口与整组修复设计提供了重要参考；也感谢 SPT、BepInEx 与开源社区的所有作者和贡献者。
+
+> 如果你也想在自己的项目中参考本项目，请先阅读 [Contribution.md](Contribution.md) 中的引用、致谢与许可说明。工程约定与结构还参考了 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
