@@ -8,6 +8,8 @@ An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), written and mainta
 >
 > Environment: EFT 0.16.9.5.40743 (build 731d7a2), SPT 4.1.6, BepInEx 5.4.23.5 (x64), single-player only.
 
+> **AI Agent development notice:** AI agents took part in the analysis, implementation and documentation work for this project. AI output can be wrong; the maintainer reviews and tests it as far as practical. See [AI Agent development statement and disclaimer](#ai-agent-development-statement-and-disclaimer) for the full statement.
+
 ## Features
 
 - **Repairable items:** body armor, helmets, face covers (`FaceCover`), ballistic plates and firearms (all `Weapon` types; no melee, no weapon attachments). Only items you carry can be repaired, wherever they are: equipment slots, pockets, tactical rig, backpack or secure container.
@@ -281,6 +283,32 @@ client/InRaidRepair.Client/
 - Before deployment, if target folders already exist, back them up to a safe location outside the game folder. This repository contains and modifies no original game DLLs or security/signature checks; Harmony patches are used only for the mod's own feature entry points.
 - Rollback: delete the two mod folders listed under Installation and restart the game. If you made backups, restore them to their original locations.
 - No `items.json` or player-save edit is needed to roll back.
+
+## AI Agent development statement and disclaimer
+
+### How this project was developed
+
+- AI agents (AI coding assistants running in the DeepSeek Harness environment) took part in requirements analysis, investigation of local APIs and reference source code, comparison of designs, drafting and editing code and documentation, static review, and some Git commit, push and pull-request assistance.
+- The maintainer, 白丝小猫娘, set the goals and constraints, authorised and bounded use of reference material, chose the requirements, ran actual in-raid checks, reviewed the results, and made the merge and release decisions.
+- Attribution, acknowledgement and licence notes for the upstream In-Raid Repair project appear in the next section and in [Contribution.md](Contribution.md). AI assistance does not change that attribution, and the upstream authors do not endorse this project.
+
+### About the code and content
+
+- AI-generated or AI-edited code, prose and suggestions can contain errors, omissions, outdated API use, edge-case bugs or incompatibilities with your setup. The maintainer reviews and tests them as far as practical but does not guarantee that anything is complete, accurate or suitable for every game or mod version.
+- This project is released under the [MIT License](LICENSE), provided "as is", without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose and non-infringement. AI tools or models do not become authors, copyright holders or warrantors of this project; third-party material remains with its respective owners.
+- The mod does not call AI services, run model inference or send raid data to AI services while the game is running; AI was used during development only. The mod does not provide any way to bypass anti-cheat, licence checks or game rules.
+
+### Risk and responsibility
+
+- You use the mod at your own risk. Save corruption, abnormal item/rouble/skill data, crashes, multiplayer desync, ban risk, data loss or other direct or indirect damage arising from installing, using or modifying this project are your responsibility; the maintainer and contributors disclaim liability to the extent permitted by law.
+- Back up your saves and mods first, obtain release files from trustable sources, and follow the Escape from Tarkov EULA, the SPT and BepInEx terms, and local law. This project is not affiliated with or endorsed by Battlestate Games, SPT, BepInEx or any referenced project; their trademarks belong to their owners.
+- This project targets single-player/offline SPT only. Problems seen with multiplayer, modified clients or unofficial servers are outside support.
+- Review the code and permissions yourself before use: the mod changes in-process behaviour with Harmony, reads your own inventory and skill data, and lets durability changes be saved through the game's normal raid save flow. See the sections above for details and unverified items.
+
+### Contributing
+
+- Issues and pull requests are welcome. AI-assisted contributions are welcome too, but you must have the right to submit the content, disclose relevant AI assistance and take responsibility for the final change.
+- Do not paste passwords, tokens, API keys, private keys or logs containing personal information into Issues or PRs; attach only the necessary redacted logs and reproduction steps when requesting support.
 
 ## License, references and special thanks
 
