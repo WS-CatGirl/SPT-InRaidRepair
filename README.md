@@ -280,4 +280,4 @@ client/InRaidRepair.Client/
 
 [MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`。
 
-本模组参考了 [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair)（旧版 In-Raid Repair v1.1.1，作者 Kirisame dish）：右键入口沿用“让原生 Repair 按钮重新可用并拦截其执行”的思路，规则、整组修复模型、界面与代码均为独立设计与重写，没有复制其源码或二进制文件。`Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
+本项目的游戏内维修功能受 [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair)（旧版 In-Raid Repair v1.1.1，作者 Kirisame dish，采用 **MIT License**）的游戏内维修思路与行为设计启发：右键入口沿用“让原生 Repair 按钮重新可用并拦截其执行”的思路；规则、整组修复模型、界面与代码均为独立设计与实现，并非对该项目的复制，没有复制其源码或二进制文件。`Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
