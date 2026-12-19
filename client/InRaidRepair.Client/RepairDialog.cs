@@ -432,6 +432,11 @@ namespace InRaidRepair.Client
             }
             float maxRepair = Mathf.Max(0f, rc.MaxDurability - rc.Durability);
             _rawRestore = Mathf.Clamp(_rawRestore, 0f, maxRepair);
+            if (!IsMethodEnabled(_method, cfg))
+            {
+                _method = RepairService.FirstEnabledMethod(cfg);
+                _actionErrorKey = null;
+            }
 
             // Title line inside the window (keeps the item name visible even if a skin hides the title bar).
             GUILayout.Label(L.DisplayName(_item) + "  ·  " + L.KindLabel(_item), _titleStyle);
@@ -458,9 +463,9 @@ namespace InRaidRepair.Client
 
             // Method tabs.
             GUILayout.BeginHorizontal();
-            if (MethodTab(RepairMethod.Free, cfg)) { _method = RepairMethod.Free; _actionErrorKey = null; }
-            if (MethodTab(RepairMethod.Roubles, cfg)) { _method = RepairMethod.Roubles; _actionErrorKey = null; }
-            if (MethodTab(RepairMethod.Kit, cfg)) { _method = RepairMethod.Kit; _actionErrorKey = null; }
+            if (cfg.Free.Enabled && MethodTab(RepairMethod.Free)) { _method = RepairMethod.Free; _actionErrorKey = null; }
+            if (cfg.Roubles.Enabled && MethodTab(RepairMethod.Roubles)) { _method = RepairMethod.Roubles; _actionErrorKey = null; }
+            if (cfg.Kit.Enabled && MethodTab(RepairMethod.Kit)) { _method = RepairMethod.Kit; _actionErrorKey = null; }
             GUILayout.EndHorizontal();
             GUILayout.Space(4);
 
@@ -558,7 +563,19 @@ namespace InRaidRepair.Client
             if (closeRequested) Close();
         }
 
-        private static bool MethodTab(RepairMethod method, ConfigData cfg)
+        private static bool IsMethodEnabled(RepairMethod method, ConfigData cfg)
+        {
+            if (cfg == null) return false;
+            switch (method)
+            {
+                case RepairMethod.Free: return cfg.Free.Enabled;
+                case RepairMethod.Roubles: return cfg.Roubles.Enabled;
+                case RepairMethod.Kit: return cfg.Kit.Enabled;
+                default: return false;
+            }
+        }
+
+        private static bool MethodTab(RepairMethod method)
         {
             string key = method == RepairMethod.Free ? "method_free" :
                 (method == RepairMethod.Roubles ? "method_roubles" : "method_kit");

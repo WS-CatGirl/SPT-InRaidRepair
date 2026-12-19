@@ -11,7 +11,7 @@ An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), designed independe
 ## Features
 
 - **Repairable items:** body armor, helmets, ballistic plates and firearms (all `Weapon` types; no melee, no weapon attachments). Only items you carry can be repaired, wherever they are: equipment slots, pockets, tactical rig, backpack or secure container.
-- **Right-click menu:** right-click a repairable item and three extra entries — **Free repair… / Rouble repair… / Repair kit…** — appear directly in the menu (only enabled methods are listed). They are injected through the native dynamic-interaction mechanism, so the menu redraws keep them alive.
+- **Right-click menu:** right-click a repairable item and the game's own **Repair** entry becomes available in the native context menu. Clicking it opens this mod's repair dialog, where a slider and method tabs select Free, Roubles or Repair kit (the native repair flow is never entered, and nothing is repaired instantly to full).
 - **Slider with live preview:** a small window lets you choose how much to restore. It previews the resulting durability/max durability, actual restored amount, max-durability loss, rouble price, repair-kit consumption, XP and free-repair uses/cooldown. Confirming applies the repair immediately — no channeling.
 - **Drag a repair kit onto an item:**
   - If the kit has enough resource for a full repair, the item is fully repaired at once and the kit resource is deducted (no dialog).
@@ -59,11 +59,11 @@ The mod adds no custom fields to `items.json` or player saves, so there is no da
 
 ## Usage
 
-1. In a raid, open the inventory/equipment/loot UI and find a repairable item you own (armor, helmet, plate, firearm). If durability is below max, right-clicking it lists the repair entries directly (enabled methods only).
-2. Pick one of them:
-   - **Free repair…** — no roubles or kit needed; subject to cooldown and per-raid uses; no XP; 2.0× max-durability loss multiplier.
-   - **Rouble repair…** — priced from actual restored durability and the item's base price; disabled when you cannot afford it.
-   - **Repair kit…** — lists carried repair kits that are compatible with the target and still have resource; pick one to see its consumption (no max-durability loss).
+1. In a raid, open the inventory/equipment/loot UI and find a repairable item you own (armor, helmet, plate, firearm). If durability is below max, the native **Repair** entry becomes available in its right-click menu.
+2. Left-click **Repair**: this mod opens its own repair dialog. The tabs at the top choose the settlement method (enabled methods only):
+   - **Free repair** — no roubles or kit needed; subject to cooldown and per-raid uses; no XP; 2.0× max-durability loss multiplier.
+   - **Rouble repair** — priced from actual restored durability and the item's base price; disabled when you cannot afford it.
+   - **Repair kit** — lists carried repair kits that are compatible with the target and still have resource; pick one to see its consumption (no max-durability loss).
 3. In the slider window, drag the slider (defaults to full affordable repair). It shows in real time:
    - current durability/max → resulting durability/max;
    - actual restored amount, max-durability loss, price (roubles or kit resource) and XP;
@@ -75,7 +75,7 @@ The mod adds no custom fields to `items.json` or player saves, so there is no da
 
 - Entries only appear **in a raid**; not in the hideout, stash or main menu.
 - A full-durability item shows no entry.
-- If no repair entry appears when you right-click your own repairable item: make sure you are in a raid, the item is not at full durability and it is still in your carried inventory. You can also set `General.DebugLog` to `true`, right-click once and send the `[Repair]` lines from `BepInEx\LogOutput.log` to the author.
+- If no **Repair** entry appears when you right-click your own repairable item: make sure you are in a raid, the item is not at full durability and it is still in your carried inventory. You can also set `General.DebugLog` to `true`, right-click once and send the `[Repair]` lines from `BepInEx\LogOutput.log` to the author (`Native Repair menu entry activated` should appear when it works).
 - If the UI language is wrong, set `General.Language` to `zh` or `en` (`auto` follows the game language); it applies after the next refresh.
 - Reset configuration: close the game and delete `BepInEx\plugins\InRaidRepair\config.json`; defaults are regenerated on next launch.
 
@@ -179,7 +179,7 @@ Default JSON:
 
 | Field | Default | Meaning |
 |---|---:|---|
-| `General.Enable` | `true` | Master switch; when off, no menu entry, no drag handling, no dialog |
+| `General.Enable` | `true` | Master switch; when off, the native Repair right-click entry is not taken over, drag handling is off and no dialog opens |
 | `General.Language` | `auto` | `auto` / `zh` / `en` |
 | `General.DebugLog` | `false` | Verbose logging |
 | `Free.Enabled` | `true` | Enable free repair |
@@ -232,7 +232,7 @@ LICENSE, README.md, README.en.md
 client/InRaidRepair.Client/
   InRaidRepair.Client.csproj      client project (netstandard2.1, BepInEx 5)
   Plugin.cs                       BepInPlugin entry: Harmony lifecycle, config polling, UI drawing
-  Patches.cs                      Harmony patches for dynamic context-menu entries, drag target resolution and kit repair, drag highlight
+  Patches.cs                      Harmony patches enabling/intercepting the native Repair entry, drag target resolution and kit repair, drag highlight
   RepairService.cs                eligibility, kit matching, quotes, rouble/kit/durability/max application, XP, free state
   RepairDialog.cs                 IMGUI slider dialog, method tabs, kit list, toast and dynamic font
   ModConfig.cs                    bidirectional BepInEx ConfigEntry ↔ JSON sync
@@ -241,8 +241,8 @@ client/InRaidRepair.Client/
 
 ### Client internals (for maintainers)
 
-- Right-click entry: a Harmony postfix on `ItemUiContext.GetItemContextInteractions(ItemContext, Action)` adds the enabled repair entries to `_dynamicInteractions` when the result is an `InventoryItemContextInteractions`. The native `InteractionButtonsContainer` renders them as dynamic buttons. Earlier builds appended a root button after `ShowContextMenu`; a menu redraw (`OnRedrawRequired`) destroyed that button, which caused the missing in-raid repair option.
-- Dynamic entries use `DynamicContextInteraction(id, localizedCaption, callback, null)`. The dictionary key must equal the caption; repeated calls on the same context do not duplicate entries. The callback opens `RepairDialog`. No custom UGUI prefab is used, and hover/submenu-template handling is no longer touched.
+- Right-click entry: Harmony postfixes on `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive` make the native `EItemInfoButton.Repair` available only in a raid, for the player's own non-full repairable item, once examined, and only when the context is not `RepairItemContext`. A prefix on `BaseItemContextInteractions.ExecuteInteractionInternal` intercepts a click on that button and opens our own `RepairDialog`. The native menu builds, labels and redraws the entry; no `DynamicContextInteraction` is added and no custom UGUI button is created. The entry approach was informed by how the old In-Raid Repair enabled and intercepted the native Repair button; the code here was independently rewritten.
+- The native drag context `RepairItemContext` is deliberately excluded from this entry; dragging still uses our own `ItemView.ProcessItem` path.
 - Dragging: a Harmony prefix on `ItemView.ProcessItem` handles a carried `RepairKit` before the native accept/cancel flow. The target item view is resolved from `pointerEnter`, `pointerCurrentRaycast` and `EventSystem.RaycastAll` at the pointer position; the first compatible repairable target wins, fixing occasional lost targets while dragging. `CanInteract` returns `true` for compatible targets to show the highlight; `dragItemContext.DragCancelled()` cancels the native drag.
 - Supported types: `Armor`, `Headwear`, `ArmorPlate` all derive from `ArmoredEquipment`; firearms must be `Weapon` (`Knife` does not derive from `Weapon`, so melee is excluded). Durability comes from `RepairableComponent.Durability` / `MaxDurability`.
 - Skill XP: `Skill.OnTrigger(profile.Skills.SkillProgress, amount)`; no direct file writes. Runtime state is memory-only; `ResetRaidState()` is called on raid transitions.
@@ -253,9 +253,9 @@ client/InRaidRepair.Client/
 - **Single-player (offline) only.** Fika is neither installed nor tested; there is no dedicated multiplayer sync, so local client-side changes might desync under Fika. Do not expect it to work there.
 - **Compatibility with SAIN, SVM, NoInsureFilter, KmyTarkovApi, ConfigurationManager, etc.:** those mods were installed on the development machine and startup loaded without plugin errors, but no per-mod interaction regression was done. If a conflict appears, include `BepInEx\LogOutput.log` and reproduction steps.
 - **Verification status (2026-12-19):**
-  - Done: Release builds for server and client; server loaded by the SPT 4.1.6 ModValidator with a load log; client loaded by BepInEx with Harmony patches applied, default config generated, and no plugin exceptions across restarts. The latest fix build (dynamic interactions instead of a post-Show button; multi-source drag targeting) was rebuilt and loaded successfully around 16:20 on 2026-12-19 (`Harmony patches applied.`, plugin `CRC32:B64F8E22`), with no plugin exceptions at startup.
+  - Done: Release builds for server and client (right-click fix: 0 errors, 9 CS0618 warnings); server loaded by the SPT 4.1.6 ModValidator with a load log; client loaded by BepInEx with Harmony patches applied and default config generated. The deployed right-click fix (client DLL 58,368 bytes, SHA-256 `22B50C4882186562…`) loaded successfully around 17:01 on 2026-12-19 (`Harmony patches applied.`), with no plugin exceptions at startup.
   - **Not yet done:** in-raid regression on real items after the fix for the right-click entries, kit dragging, slider preview, all three payment methods, XP and rouble deductions, hot reload and language switching. The automated desktop access request for the game window timed out, so no raid could be entered for UI exercising. Please self-test using the Usage steps before relying on it, and back up saves first.
-  - `InGameStatus.InRaid` produces 8 CS0618 "obsolete" compile warnings; it currently works, but a future SPT update may require replacing this raid check.
+- Using `InGameStatus.InRaid` triggers the assembly's CS0618 obsolescence warnings (9 occurrences); it still works for now, but should be replaced if a stricter SPT API appears.
 - The slider window is drawn with Unity IMGUI at runtime (not a native UI prefab) using OS dynamic fonts (Microsoft YaHei / SimHei / Arial). Exact appearance at 4K or non-standard HUD scaling was not widely tested.
 - Free cooldown uses `Time.time` and is memory-only (not across raids/processes); a reconnect or abnormal exit can reset the current raid's free counters. This is deliberate to avoid writing custom fields into player saves.
 - In an extreme rouble case (the container refuses to remove an emptied stack) the code tries to keep the stack at 0 and refresh. Very rarely a zero-count stack might remain instead of being removed; the save format is unaffected, but please report it.
@@ -271,4 +271,4 @@ client/InRaidRepair.Client/
 
 [MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`.
 
-Implemented independently from scratch. No source code, DLL, IL or implementation logic from the old In-Raid Repair (Kirisame dish) mod was used or referenced. Project conventions and layout were only informed by the author's own SPT-NoInsureFilter and SPT-NoMagDebuff repositories. Game and SPT rights belong to their respective owners.
+The right-click entry approach was informed by how the old In-Raid Repair (Kirisame dish) mod enables and intercepts the native Repair button. The code, rules and UI are independently designed and rewritten, with no source or binary copied from it. Project conventions and layout were only informed by the author's own SPT-NoInsureFilter and SPT-NoMagDebuff repositories. Game and SPT rights belong to their respective owners.

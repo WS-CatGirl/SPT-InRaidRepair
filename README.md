@@ -11,7 +11,7 @@
 ## 功能一览
 
 - **可修物品**：防弹衣（护甲）、头盔、防弹插板、枪械（全部 `Weapon`；不含近战、武器配件）。只对自己携带的物品生效，位置不限：装备栏、口袋、胸挂、背包、安全箱。
-- **右键菜单**：对可修物品右键，菜单里直接多出「免费修理…」「卢布修理…」「维修套组…」三项（只显示已启用的方式）。这几项通过原生菜单的动态交互机制注入，会随菜单一起重绘，不会被刷新掉。
+- **右键菜单**：对可修物品右键，游戏原生右键菜单中的「修理」条目会变为可用；点击后打开本模组的维修窗口，由滑块选择免费、卢布或维修套组方式（不会进入原版维修流程，也不会一键修满）。
 - **滑块与实时预览**：弹出小窗口，拖动滑块选择修复量；实时显示修理后的当前耐久/上限、实际恢复量、上限损耗、卢布价格、维修套件消耗、经验与免费剩余次数/冷却。确认后立即完成，没有读条。
 - **拖拽维修套件**：把兼容的维修套件拖到可修物品上——
   - 套件资源足够完全修复时，直接扣除套件资源完成整修，不弹窗；
@@ -59,11 +59,11 @@
 
 ## 使用方法
 
-1. 进入战局，打开背包/装备/战利品界面并找到自己的可修物品（护甲、头盔、插板、枪械）。物品耐久不满时，右键菜单里会直接多出三项修理入口（仅列出已启用的方式）。
-2. 选择其中一项：
-   - **免费修理…**：无需卢布和套件；受冷却与每局次数限制；不给经验；上限损耗倍率为 2.0。
-   - **卢布修理…**：按实际恢复量与物品基础价计价；卢布不足时无法确认。
-   - **维修套组…**：列出自己携带、与目标兼容且仍有资源的维修套件；选定后才会显示该套件的消耗与上限。
+1. 进入战局，打开背包/装备/战利品界面并找到自己的可修物品（护甲、头盔、插板、枪械）。物品耐久不满时，右键菜单里会出现可用的原生「修理」条目。
+2. 左键点击「修理」：本模组会打开自己的维修窗口。窗口顶部的标签用于选择结算方式（只列已启用的方式）：
+   - **免费修理**：无需卢布和套件；受冷却与每局次数限制；不给经验；上限损耗倍率为 2.0。
+   - **卢布修理**：按实际恢复量与物品基础价计价；卢布不足时无法确认。
+   - **维修套组**：列出自己携带、与目标兼容且仍有资源的维修套件；选定后才会显示该套件的消耗与上限。
 3. 在滑块窗口里拖动滑块（默认拉到最大可修量）。窗口实时显示：
    - 当前耐久与当前上限 → 修理后的耐久与上限；
    - 实际恢复量、上限损耗、实际费用（卢布或套件资源）、可获得的经验；
@@ -75,7 +75,7 @@
 
 - 右键/拖拽入口只在**战局内**出现，仓库、藏身处与主菜单都不会出现。
 - 物品已被修满、耐久上限等于当前耐久时不出现入口。
-- 如果右键自己的可修物品后没有出现任何修理项：先确认当前在战局内、物品耐久未满且仍在自己的携带栏中；也可把 `General.DebugLog` 设为 `true`，右键一次后把含 `[Repair]` 的 `BepInEx\LogOutput.log` 发给作者排查。
+- 如果右键自己的可修物品后没有出现「修理」条目：先确认当前在战局内、物品耐久未满且仍在自己的携带栏中；也可把 `General.DebugLog` 设为 `true`，右键一次后把含 `[Repair]` 的 `BepInEx\LogOutput.log` 发给作者排查（正常时会出现 `Native Repair menu entry activated`）。
 - 启用后若界面文案不是中文：把配置里的 `General.Language` 改为 `zh` 或 `en`（`auto` 跟随游戏语言），等待下一次刷新即可。
 - 想重置配置：退出游戏后删除 `BepInEx\plugins\InRaidRepair\config.json`，下次启动会重新生成默认值。
 
@@ -179,7 +179,7 @@
 
 | 字段 | 默认 | 含义 |
 |---|---:|---|
-| `General.Enable` | `true` | 模组总开关；关闭后不注入菜单、不处理拖拽、不打开对话框 |
+| `General.Enable` | `true` | 模组总开关；关闭后不接管原生右键修理入口、不处理拖拽、不打开对话框 |
 | `General.Language` | `auto` | `auto` / `zh` / `en` |
 | `General.DebugLog` | `false` | 详细日志 |
 | `Free.Enabled` | `true` | 启用免费修理 |
@@ -232,7 +232,7 @@ LICENSE, README.md, README.en.md
 client/InRaidRepair.Client/
   InRaidRepair.Client.csproj      客户端工程（netstandard2.1，BepInEx 5）
   Plugin.cs                       BepInPlugin 入口：加载/清理 Harmony、生命周期、UI 绘制、配置计时
-  Patches.cs                      右键动态菜单注入、拖拽目标解析与套件修理、拖拽高亮的 Harmony 补丁
+  Patches.cs                      原生 Repair 右键条目启用/拦截、拖拽目标解析与套件修理、拖拽高亮的 Harmony 补丁
   RepairService.cs                纯计算 + 结算：资格、套件匹配、报价、扣卢布/套件/耐久/上限、经验、免费状态
   RepairDialog.cs                 IMGUI 滑块预览窗口、方式标签页、套件列表、提示与本地化字体
   ModConfig.cs                    BepInEx ConfigEntry 与 JSON 文件双向同步
@@ -241,8 +241,8 @@ client/InRaidRepair.Client/
 
 ### 客户端侧关键点（给维护者）
 
-- 右键入口：Harmony Postfix `ItemUiContext.GetItemContextInteractions(ItemContext, Action)`，当返回的是 `InventoryItemContextInteractions` 时，往它的 `_dynamicInteractions` 字典里加入启用的修理项，由原生 `InteractionButtonsContainer` 作为动态按钮渲染。早期版本在 `ShowContextMenu` 之后手动追加根按钮，菜单重绘（`OnRedrawRequired`）时会连同该按钮一起销毁，这是「对局内没有右键维修项」的原因。
-- 动态项用 `DynamicContextInteraction(id, 本地化文案, 回调, null)`；字典 key 必须与显示文案一致，重复调用同一上下文时不会重复添加。回调打开 `RepairDialog`。不创建自定义 UGUI Prefab，也不改了鼠标悬停/子菜单模板。
+- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，仅当战局内、玩家自己的可修物品、耐久未满、已检查且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式，代码为独立重写。
+- 原生拖拽使用的 `RepairItemContext` 不在此入口启用范围内；拖拽仍走 `ItemView.ProcessItem` 的自有路径。
 - 拖拽：Harmony Prefix `ItemView.ProcessItem` 在原生容器接收/取消之前处理携带的 `RepairKit`；目标物品视图由 `pointerEnter`、`pointerCurrentRaycast` 以及鼠标位置处的 `EventSystem.RaycastAll` 多路解析，优先选第一个兼容的可修目标，修复拖拽时偶尔丢失目标的问题；`CanInteract` 在兼容目标上强制返回 `true` 以允许高亮；`dragItemContext.DragCancelled()` 取消原生拖放。
 - 维修范围：`Armor`、`Headwear`、`ArmorPlate` 都继承自 `ArmoredEquipment`；枪械必须是 `Weapon`（近战 `Knife` 不继承 `Weapon`，因此被排除）。维修数据来自 `RepairableComponent.Durability/MaxDurability`。
 - 技能经验：`Skill.OnTrigger(profile.Skills.SkillProgress, amount)`；不直接改文件。运行状态只在内存中，雷同原生拖拽/菜单的对象生命周期，战局切换时 `ResetRaidState()`。
@@ -253,9 +253,9 @@ client/InRaidRepair.Client/
 - **只支持单机（离线）模式**；不承诺 Fika 联机。Fika 未安装也未测试。如果安装 Fika，本模组没有专门同步逻辑，客户端本地修改可能造成不同步；请勿在联机使用后反馈“无效”。
 - **与 SAIN、SVM、NoInsureFilter、KmyTarkovApi、ConfigurationManager 等的兼容性**：开发机环境同时装有这些模组，启动加载未报错；但没有做每个模组的专项交互回归测试。若你的组合出现冲突，请附带 `BepInEx\LogOutput.log` 与复现步骤报告。
 - **验证状态（2026-12-19）**：
-  - 已完成：服务端 Release 编译；客户端 Release 编译；服务端通过 SPT 4.1.6 ModValidator 加载并写入加载日志；客户端由 BepInEx 加载、Harmony 补丁成功应用、默认配置生成；最新修复版（移除后追加按钮、改为动态交互注入，拖拽多路解析）重新编译并在 2026-12-19 16:20 左右成功加载（日志 `Harmony patches applied.`，插件 `CRC32:B64F8E22`），启动日志无插件异常。
+  - 已完成：服务端 Release 编译；客户端 Release 编译（右键修复版 0 错误、9 个 CS0618 警告）；服务端通过 SPT 4.1.6 ModValidator 加载并写入加载日志；客户端由 BepInEx 加载、Harmony 补丁成功应用、默认配置生成。右键修复版部署后（客户端 DLL 58,368 字节，SHA-256 `22B50C4882186562…`）在 17:01 左右的重启中成功加载（日志 `Harmony patches applied.`），启动日志无插件异常。
   - **尚未完成**：修复后的右键入口、拖拽套件、滑块预览、三种结算、经验与卢布扣款、配置热重载/语言切换在战局内真实物品上的人工回归；原因：自动化桌面工具对游戏窗口的访问授权请求超时，未能进入战局操作。请在首次使用前按上面的「使用方法」逐项自测，并先备份存档。
-  - 使用 `InGameStatus.InRaid` 会触发游戏程序集的 CS0618 “已过时”编译警告（8 处），目前仍能正常工作；若未来 SPT 更新引入更严格的战局判断 API，需要替换。
+  - 使用 `InGameStatus.InRaid` 会触发游戏程序集的 CS0618 “已过时”编译警告（9 处），目前仍能正常工作；若未来 SPT 更新引入更严格的战局判断 API，需要替换。
 - 本模组的滑块窗口为 Unity IMGUI 运行时绘制（非原生 UI Prefab），字体使用系统动态字体（微软雅黑/黑体/Arial），在 4K 或非标准 HUD 缩放下的精确外观未做广泛测试。
 - 免费冷却基于 `Time.time`（正常游戏时间），不跨战局/不跨进程持久化；重连或异常退出可能让本局免费次数重置——这是内存态设计，避免写入玩家存档。
 - 卢布扣款的极端情形（容器拒绝移除已扣空的堆）会尝试把堆置 0 并刷新，极少数情况下可能留下 0 数量堆而不是被删除；不影响正常游戏存档格式，但请报告。
@@ -271,4 +271,4 @@ client/InRaidRepair.Client/
 
 [MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`。
 
-本模组从零独立实现，未使用或参考旧版 In-Raid Repair（Kirisame dish）的源码、DLL、IL 或实现逻辑。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
+本模组的右键入口思路参考了旧版 In-Raid Repair（Kirisame dish）对原生 Repair 按钮的启用与拦截机制；代码、规则与界面均为独立设计与重写，未复制其源码或二进制文件。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。

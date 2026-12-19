@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
@@ -15,69 +16,104 @@ using UnityEngine.EventSystems;
 namespace InRaidRepair.Client
 {
     /// <summary>
-    /// Adds repair entries to the menu's own ContextInteractions object. The native menu rebuilds its
-    /// buttons from this object whenever a redraw occurs; adding a button after Show() (the old approach)
-    /// got the button destroyed on the first redraw, which is why the entry sometimes disappeared.
-    /// DynamicContextInteraction is rendered by InteractionButtonsContainer after the normal interactions.
+    /// Lets EFT's own right-click menu offer its native Repair entry inside a raid. The entry is still
+    /// built, localized and redrawn by the game, but clicking it opens our own repair dialog instead of
+    /// the out-of-raid RepairWindow. Drag-and-drop becomes RepairItemContext and is handled separately.
     /// </summary>
-    internal static class RepairMenuInjector
+    internal static class RepairMenu
     {
-        internal static void Inject(ItemUiContext ui, ItemContext itemContext, ContextInteractions<EItemInfoButton> interactions)
+        internal static bool CanActivateInRaid(ItemContextInteractionsSwitcher switcher, EItemInfoButton button)
         {
+            if (switcher == null || button != EItemInfoButton.Repair) return false;
+            var cfg = Plugin.ConfigManager != null ? Plugin.ConfigManager.Data : null;
+            if (cfg == null || !cfg.General.Enable || !EFT.InGameStatus.InRaid) return false;
+
+            ItemContext context = switcher._itemContext;
+            if (context == null || context is RepairItemContext) return false;
+            if (!switcher.Examined || switcher.BadContextType) return false;
+
+            Item item = switcher._item;
+            if (item == null) return false;
+            ItemUiContext ui = switcher._uiContext != null ? switcher._uiContext : ItemUiContext.Instance;
+            Profile profile = RepairService.GetProfile(ui);
+            if (profile == null || !RepairService.CanOfferRepair(profile, item, cfg)) return false;
+
             try
             {
-                var cfg = Plugin.ConfigManager != null ? Plugin.ConfigManager.Data : null;
-                if (cfg == null || !cfg.General.Enable || !EFT.InGameStatus.InRaid) return;
-                if (ui == null || itemContext == null || interactions == null) return;
-                if (!(interactions is InventoryItemContextInteractions)) return;
-                Item item = itemContext.Item;
-                if (item == null) return;
-                var profile = RepairService.GetProfile(ui);
-                if (profile == null || !RepairService.CanOfferRepair(profile, item, cfg)) return;
-
-                var dict = interactions._dynamicInteractions;
-                if (dict == null) return;
-                int before = dict.Count;
-                TryAdd(dict, item, RepairMethod.Free, "sub_free", "irr_repair_free", cfg.Free.Enabled);
-                TryAdd(dict, item, RepairMethod.Roubles, "sub_roubles", "irr_repair_roubles", cfg.Roubles.Enabled);
-                TryAdd(dict, item, RepairMethod.Kit, "sub_kit", "irr_repair_kit", cfg.Kit.Enabled);
-                if (dict.Count > before)
-                    RepairService.Dbg("Dynamic repair entries injected for " + L.DisplayName(item) + " (+" + (dict.Count - before) + ")");
+                if (!item.ItemInteractionButtons.Contains(EItemInfoButton.Repair)) return false;
             }
-            catch (Exception e)
+            catch
             {
-                Plugin.LogErrorThrottled("Inject menu interactions", e);
+                return false;
             }
-        }
-
-        private static void TryAdd(Dictionary<string, DynamicContextInteraction> dict, Item item, RepairMethod method,
-            string localizationKey, string id, bool enabled)
-        {
-            if (!enabled) return;
-            string label = L.T(localizationKey);
-            if (string.IsNullOrEmpty(label) || dict.ContainsKey(label)) return;
-            Item captured = item;
-            Action callback = () =>
-            {
-                try
-                {
-                    RepairDialog.Open(captured, method);
-                }
-                catch (Exception e)
-                {
-                    Plugin.LogErrorThrottled("Menu repair click", e);
-                }
-            };
-            dict.Add(label, new DynamicContextInteraction(id, label, callback, null));
+            return true;
         }
     }
 
-    [HarmonyPatch(typeof(ItemUiContext), nameof(ItemUiContext.GetItemContextInteractions))]
-    internal static class ItemUiContext_GetItemContextInteractions_Patch
+    [HarmonyPatch(typeof(ItemContextInteractionsSwitcher), nameof(ItemContextInteractionsSwitcher.IsActive))]
+    internal static class ItemContextInteractionsSwitcher_IsActive_RepairPatch
     {
-        private static void Postfix(ItemUiContext __instance, ItemContext itemContext, ContextInteractions<EItemInfoButton> __result)
+        private static void Postfix(ItemContextInteractionsSwitcher __instance, EItemInfoButton button, ref bool __result)
         {
-            RepairMenuInjector.Inject(__instance, itemContext, __result);
+            if (__result) return;
+            try
+            {
+                if (!RepairMenu.CanActivateInRaid(__instance, button)) return;
+                __result = true;
+                RepairService.Dbg("Native Repair menu entry activated for " + L.DisplayName(__instance._item));
+            }
+            catch (Exception e)
+            {
+                Plugin.LogErrorThrottled("Repair IsActive postfix", e);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(ItemContextInteractionsSwitcher), nameof(ItemContextInteractionsSwitcher.IsInteractive))]
+    internal static class ItemContextInteractionsSwitcher_IsInteractive_RepairPatch
+    {
+        private static void Postfix(ItemContextInteractionsSwitcher __instance, EItemInfoButton button, ref IResult __result)
+        {
+            try
+            {
+                if (!RepairMenu.CanActivateInRaid(__instance, button)) return;
+                if (__result != null && __result.Succeed) return;
+                __result = SuccessfulResult.New;
+            }
+            catch (Exception e)
+            {
+                Plugin.LogErrorThrottled("Repair IsInteractive postfix", e);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(BaseItemContextInteractions), nameof(BaseItemContextInteractions.ExecuteInteractionInternal))]
+    internal static class BaseItemContextInteractions_ExecuteInteractionInternal_RepairPatch
+    {
+        private static bool Prefix(BaseItemContextInteractions __instance, EItemInfoButton interaction)
+        {
+            if (interaction != EItemInfoButton.Repair || __instance == null) return true;
+            try
+            {
+                var cfg = Plugin.ConfigManager != null ? Plugin.ConfigManager.Data : null;
+                if (cfg == null || !cfg.General.Enable || !EFT.InGameStatus.InRaid) return true;
+                ItemContext context = __instance.ItemContext;
+                if (context == null || context is RepairItemContext) return true;
+
+                Item item = __instance.Item;
+                ItemUiContext ui = __instance.ItemUiContext != null ? __instance.ItemUiContext : ItemUiContext.Instance;
+                Profile profile = RepairService.GetProfile(ui);
+                if (profile == null || !RepairService.CanOfferRepair(profile, item, cfg)) return true;
+
+                RepairService.Dbg("Native Repair click intercepted for " + L.DisplayName(item));
+                RepairDialog.Open(item, RepairService.FirstEnabledMethod(cfg));
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.LogErrorThrottled("Repair execute prefix", e);
+                return true;
+            }
         }
     }
 
