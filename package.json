@@ -1,0 +1,10 @@
+{
+  "name": "InRaidRepair",
+  "author": "白丝小猫娘 <whitesocks_crs@outlook.com>",
+  "license": "MIT",
+  "version": "1.0.0",
+  "sptVersion": "~4.1.0",
+  "modGuid": "com.whitesocks.inraidrepair",
+  "description": "SPT 4.1.6 战局内维修模组：右键或拖拽维修套件，即时修复护甲、头盔、枪械与防弹插板；支持免费、卢布与维修套件三种方式，带滑块预览、技能折扣与经验，可完全配置。",
+  "url": "https://github.com/WS-CatGirl/SPT-InRaidRepair"
+}
