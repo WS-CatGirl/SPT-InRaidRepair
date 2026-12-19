@@ -47,6 +47,21 @@ namespace InRaidRepair.Client
         public bool XpWasCapped;
         public string ErrorKey;
         public bool CanApply { get { return string.IsNullOrEmpty(ErrorKey); } }
+        public List<RepairPartQuote> Parts = new List<RepairPartQuote>();
+    }
+
+    public sealed class RepairPartQuote
+    {
+        public Item Item;
+        public RepairableComponent Repairable;
+        public float DurabilityBefore;
+        public float MaxBefore;
+        public float DurabilityAfter;
+        public float MaxAfter;
+        public float Restored;
+        public float MaxLoss;
+        public double Price;
+        public double KitCost;
     }
 
     /// <summary>
@@ -147,7 +162,7 @@ namespace InRaidRepair.Client
 
         public static bool IsArmorLike(Item item)
         {
-            return item is Armor || item is Headwear || item is ArmorPlate;
+            return item is Armor || item is Headwear || item is ArmorPlate || item is FaceCover;
         }
 
         public static bool IsSupportedItem(Item item)
@@ -166,6 +181,77 @@ namespace InRaidRepair.Client
             catch { }
             repairable = null;
             return false;
+        }
+
+        /// <summary>
+        /// Armor and helmets are repaired as a set: the item itself plus every damaged RepairableComponent
+        /// inside it (insert plates, attached face covers and other add-ons). A firearm is repaired on its own.
+        /// </summary>
+        public static List<RepairableComponent> GetRepairParts(Item item)
+        {
+            return CollectRepairComponents(item, true);
+        }
+
+        private static List<RepairableComponent> CollectRepairComponents(Item item, bool onlyDamaged)
+        {
+            var list = new List<RepairableComponent>();
+            if (item == null || !IsSupportedItem(item)) return list;
+            try
+            {
+                if (!(item is Weapon))
+                {
+                    try
+                    {
+                        foreach (var rc in item.GetItemComponentsInChildren<RepairableComponent>())
+                        {
+                            AddPart(list, rc, onlyDamaged);
+                        }
+                    }
+                    catch { }
+                }
+                if (list.Count == 0 || item is Weapon)
+                {
+                    RepairableComponent direct;
+                    if (item.TryGetItemComponent<RepairableComponent>(out direct)) AddPart(list, direct, onlyDamaged);
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        private static void AddPart(List<RepairableComponent> list, RepairableComponent rc, bool onlyDamaged)
+        {
+            if (rc == null || rc.Item == null) return;
+            foreach (var existing in list)
+            {
+                if (ReferenceEquals(existing, rc)) return;
+                if (existing.Item != null && rc.Item != null && existing.Item.Id == rc.Item.Id) return;
+            }
+            if (onlyDamaged && rc.MaxDurability - rc.Durability <= 0.0001f) return;
+            list.Add(rc);
+        }
+
+        public static void GetGroupDurability(Item item, out float durability, out float maximum)
+        {
+            durability = 0f;
+            maximum = 0f;
+            foreach (var rc in CollectRepairComponents(item, false))
+            {
+                durability += rc.Durability;
+                maximum += rc.MaxDurability;
+            }
+        }
+
+        /// <summary>Total missing durability of the parts that the chosen method/kit can repair.</summary>
+        public static float GetMaxRepair(Item target, RepairMethod method, RepairKit kit)
+        {
+            float total = 0f;
+            foreach (var rc in GetRepairParts(target))
+            {
+                if (method == RepairMethod.Kit && kit != null && !MatchesKit(kit, rc.Item)) continue;
+                total += Mathf.Max(0f, rc.MaxDurability - rc.Durability);
+            }
+            return total;
         }
 
         /// <summary>Weapons use Weapon Treatment; body armor/helmets/plates use Light or Heavy Vests by armor type.</summary>
@@ -221,9 +307,7 @@ namespace InRaidRepair.Client
         {
             if (cfg == null || !AnyMethodEnabled(cfg)) return false;
             if (!IsOwned(profile, item)) return false;
-            RepairableComponent rc;
-            if (!TryGetRepairable(item, out rc)) return false;
-            return rc.MaxDurability - rc.Durability > 0.001f;
+            return GetRepairParts(item).Count > 0;
         }
 
         public static List<RepairKit> GetCompatibleKits(Profile profile, Item target, ConfigData cfg)
@@ -237,7 +321,7 @@ namespace InRaidRepair.Client
                     var kit = item as RepairKit;
                     if (kit == null) continue;
                     if (kit.Resource <= 0.001f) continue;
-                    if (MatchesKit(kit, target)) result.Add(kit);
+                    if (GetMaxRepair(target, RepairMethod.Kit, kit) > 0.001f) result.Add(kit);
                 }
             }
             catch { }
@@ -402,19 +486,12 @@ namespace InRaidRepair.Client
                 RawRestore = Math.Max(0f, rawRestore),
                 TargetSkill = TargetSkill(item)
             };
-            if (item == null || cfg == null)
+            if (item == null || cfg == null || !IsSupportedItem(item))
             {
                 q.ErrorKey = "unsupported";
                 return q;
             }
-            RepairableComponent rc;
-            if (!TryGetRepairable(item, out rc))
-            {
-                q.ErrorKey = "unsupported";
-                return q;
-            }
-            q.DurabilityBefore = rc.Durability;
-            q.MaxBefore = rc.MaxDurability;
+            GetGroupDurability(item, out q.DurabilityBefore, out q.MaxBefore);
             if (q.MaxBefore <= 0.001f)
             {
                 q.ErrorKey = "unsupported";
@@ -429,20 +506,12 @@ namespace InRaidRepair.Client
             if (method == RepairMethod.Roubles && !cfg.Roubles.Enabled) { q.ErrorKey = "roubles_disabled"; return q; }
             if (method == RepairMethod.Kit && !cfg.Kit.Enabled) { q.ErrorKey = "kit_disabled"; return q; }
 
-            float maxRepair = Math.Max(0f, rc.MaxDurability - rc.Durability);
-            if (maxRepair <= 0.001f)
+            var damaged = GetRepairParts(item);
+            if (damaged.Count == 0)
             {
                 q.ErrorKey = "full";
                 return q;
             }
-            float raw = Mathf.Clamp(q.RawRestore, 0f, maxRepair);
-            q.RawRestore = raw;
-            if (raw <= 0.0001f)
-            {
-                q.ErrorKey = "zero";
-                return q;
-            }
-
             if (method == RepairMethod.Kit)
             {
                 if (kit == null)
@@ -453,11 +522,31 @@ namespace InRaidRepair.Client
                 q.KitId = kit.Id;
                 q.KitName = L.DisplayName(kit);
                 q.KitResourceBefore = kit.Resource;
-                if (!IsOwned(profile, kit) || !MatchesKit(kit, item))
+                if (!IsOwned(profile, kit))
                 {
                     q.ErrorKey = "kit_reselect";
                     return q;
                 }
+            }
+            var parts = new List<RepairableComponent>();
+            float maxRepair = 0f;
+            foreach (var candidate in damaged)
+            {
+                if (method == RepairMethod.Kit && !MatchesKit(kit, candidate.Item)) continue;
+                parts.Add(candidate);
+                maxRepair += Mathf.Max(0f, candidate.MaxDurability - candidate.Durability);
+            }
+            if (maxRepair <= 0.001f)
+            {
+                q.ErrorKey = method == RepairMethod.Kit ? "kit_reselect" : "full";
+                return q;
+            }
+            float raw = Mathf.Clamp(q.RawRestore, 0f, maxRepair);
+            q.RawRestore = raw;
+            if (raw <= 0.0001f)
+            {
+                q.ErrorKey = "zero";
+                return q;
             }
 
             double skillFactor = ComputeSkillFactor(profile != null ? profile.Skills : null, q.TargetSkill, cfg);
@@ -467,52 +556,114 @@ namespace InRaidRepair.Client
             if (method == RepairMethod.Free) lossRate = cfg.Durability.BaseMaxLossRate * cfg.Free.DurabilityLossMultiplier * skillFactor;
             else if (method == RepairMethod.Roubles) lossRate = cfg.Durability.BaseMaxLossRate * skillFactor;
             if (double.IsNaN(lossRate) || double.IsInfinity(lossRate) || lossRate < 0) lossRate = 0;
+            double needPerPoint = cfg.Kit.ConsumptionPerDurability * skillFactor;
+            if (double.IsNaN(needPerPoint) || double.IsInfinity(needPerPoint) || needPerPoint < 0) needPerPoint = 0;
 
-            // Floor protects the ORIGINAL template max durability, not the already-reduced current max.
-            // Otherwise every repair would lower the floor again and the protection could never hold.
-            float originalMax = q.MaxBefore;
-            try
+            // A slider value is a budget of durability points shared by all damaged parts. Parts with
+            // more missing durability receive proportionally more; the last one absorbs rounding.
+            // Every part has its own template floor and loss calculation, so a plate can never fall
+            // below its own floor because a larger armor was repaired at the same time.
+            double unallocated = raw;
+            double priceSum = 0.0;
+            double kitCostSum = 0.0;
+            float totalRestored = 0f;
+            float totalMaxLoss = 0f;
+            for (int i = 0; i < parts.Count; i++)
             {
-                int templateMax = rc.TemplateDurability;
-                if (templateMax > 0) originalMax = templateMax;
-            }
-            catch { }
-            double floor = Math.Max(cfg.Durability.MinFloorPoints, originalMax * cfg.Durability.MinRemainingMaxRatio);
-            if (floor > q.MaxBefore) floor = q.MaxBefore;
-            if (floor < 0) floor = 0;
-            double maxAllowedLoss = Math.Max(0.0, q.MaxBefore - floor);
-            double actualRestore;
-            double loss;
-            if (lossRate <= 0.0)
-            {
-                actualRestore = raw;
-                loss = 0.0;
-            }
-            else
-            {
-                // The loss is charged on the durability actually restored (A), not on a fixed or
-                // nominal figure. At equilibrium with the new max: A = R = (M0 - D0) - k*A,
-                // so A = maxRepair / (1 + k). A requested value beyond that ends exactly at the
-                // new max and therefore restores the same A (a plateau).
-                actualRestore = Math.Min(raw, maxRepair / (1.0 + lossRate));
-                loss = actualRestore * lossRate;
-                if (loss > maxAllowedLoss)
+                RepairableComponent rc = parts[i];
+                double available = Math.Max(0.0, rc.MaxDurability - rc.Durability);
+                double share = i == parts.Count - 1 ? Math.Max(0.0, unallocated) : raw * available / maxRepair;
+                if (share > available) share = available;
+                if (share > unallocated) share = Math.Max(0.0, unallocated);
+                unallocated -= share;
+
+                float originalMax = rc.MaxDurability;
+                try
                 {
-                    // The durability floor caps the loss. The item cannot end above its new max,
-                    // so restrict the restored amount to what fits under the floored maximum.
-                    loss = maxAllowedLoss;
-                    actualRestore = Math.Min(raw, Math.Max(0.0, maxRepair - loss));
+                    int templateMax = rc.TemplateDurability;
+                    if (templateMax > 0) originalMax = templateMax;
                 }
+                catch { }
+                double floor = Math.Max(cfg.Durability.MinFloorPoints, originalMax * cfg.Durability.MinRemainingMaxRatio);
+                if (floor > rc.MaxDurability) floor = rc.MaxDurability;
+                if (floor < 0) floor = 0;
+                double maxAllowedLoss = Math.Max(0.0, rc.MaxDurability - floor);
+                double actualRestore;
+                double loss;
+                if (lossRate <= 0.0)
+                {
+                    actualRestore = share;
+                    loss = 0.0;
+                }
+                else
+                {
+                    actualRestore = Math.Min(share, available / (1.0 + lossRate));
+                    loss = actualRestore * lossRate;
+                    if (loss > maxAllowedLoss)
+                    {
+                        loss = maxAllowedLoss;
+                        actualRestore = Math.Min(share, Math.Max(0.0, available - loss));
+                    }
+                }
+                if (actualRestore < 0) actualRestore = 0;
+                if (loss < 0) loss = 0;
+                float partMaxAfter = (float)(rc.MaxDurability - loss);
+                if (partMaxAfter > rc.MaxDurability) partMaxAfter = rc.MaxDurability;
+                if (partMaxAfter < 0) partMaxAfter = 0;
+                float partDurabilityAfter = (float)Math.Min(rc.Durability + actualRestore, partMaxAfter);
+                if (partDurabilityAfter < rc.Durability) partDurabilityAfter = rc.Durability;
+                float partRestored = partDurabilityAfter - rc.Durability;
+                if (partRestored <= 0.0001f) continue;
+
+                var part = new RepairPartQuote
+                {
+                    Item = rc.Item,
+                    Repairable = rc,
+                    DurabilityBefore = rc.Durability,
+                    MaxBefore = rc.MaxDurability,
+                    DurabilityAfter = partDurabilityAfter,
+                    MaxAfter = partMaxAfter,
+                    Restored = partRestored,
+                    MaxLoss = rc.MaxDurability - partMaxAfter
+                };
+                if (method == RepairMethod.Kit)
+                {
+                    double kc = partRestored * needPerPoint;
+                    if (double.IsNaN(kc) || double.IsInfinity(kc) || kc < 0) kc = 0;
+                    part.KitCost = kc;
+                    kitCostSum += kc;
+                }
+                else if (method == RepairMethod.Roubles)
+                {
+                    double basePrice = 0;
+                    try { basePrice = rc.Item != null && rc.Item.Template != null ? rc.Item.Template.CreditsPrice : 0; } catch { }
+                    double price;
+                    if (basePrice > 0)
+                    {
+                        // Spread each part's base value over its own original template durability.
+                        price = basePrice / Math.Max(1.0, originalMax) * part.Restored * cfg.Roubles.PriceFactor * skillFactor;
+                    }
+                    else
+                    {
+                        price = part.Restored * cfg.Roubles.FallbackPricePerPoint * skillFactor;
+                    }
+                    if (double.IsNaN(price) || double.IsInfinity(price) || price < 0) price = 0;
+                    part.Price = price;
+                    priceSum += price;
+                }
+                q.Parts.Add(part);
+                totalRestored += part.Restored;
+                totalMaxLoss += part.MaxLoss;
             }
-            if (actualRestore < 0) actualRestore = 0;
-            if (loss < 0) loss = 0;
-            q.MaxAfter = (float)(q.MaxBefore - loss);
+            q.Restored = totalRestored;
+            q.MaxLoss = totalMaxLoss;
+            q.MaxAfter = q.MaxBefore - q.MaxLoss;
             if (q.MaxAfter > q.MaxBefore) q.MaxAfter = q.MaxBefore;
             if (q.MaxAfter < 0) q.MaxAfter = 0;
-            q.DurabilityAfter = (float)Math.Min(q.DurabilityBefore + actualRestore, q.MaxAfter);
+            q.DurabilityAfter = q.DurabilityBefore + q.Restored;
+            if (q.DurabilityAfter > q.MaxAfter) q.DurabilityAfter = q.MaxAfter;
             if (q.DurabilityAfter < q.DurabilityBefore) q.DurabilityAfter = q.DurabilityBefore;
             q.Restored = q.DurabilityAfter - q.DurabilityBefore;
-            q.MaxLoss = q.MaxBefore - q.MaxAfter;
             if (q.Restored <= 0.0001f)
             {
                 q.ErrorKey = "zero";
@@ -521,10 +672,8 @@ namespace InRaidRepair.Client
 
             if (method == RepairMethod.Kit)
             {
-                double needPerPoint = cfg.Kit.ConsumptionPerDurability * skillFactor;
-                q.KitCost = q.Restored * needPerPoint;
-                if (double.IsNaN(q.KitCost) || q.KitCost < 0) q.KitCost = 0;
-                double resource = kit != null ? kit.Resource : 0f;
+                q.KitCost = kitCostSum;
+                double resource = kit != null ? kit.Resource : 0;
                 if (q.KitCost > resource + 0.0001)
                 {
                     q.ErrorKey = "kit_insufficient";
@@ -534,21 +683,7 @@ namespace InRaidRepair.Client
             }
             else if (method == RepairMethod.Roubles)
             {
-                double basePrice = 0;
-                try { basePrice = item.Template != null ? item.Template.CreditsPrice : 0; } catch { }
-                double price;
-                if (basePrice > 0)
-                {
-                    // Spread the item's base value over its original template durability, not the
-                    // already-degraded current max, so a worn item is not charged a higher rate.
-                    price = basePrice / Math.Max(1.0, originalMax) * q.Restored * cfg.Roubles.PriceFactor * skillFactor;
-                }
-                else
-                {
-                    price = q.Restored * cfg.Roubles.FallbackPricePerPoint * skillFactor;
-                }
-                if (double.IsNaN(price) || double.IsInfinity(price) || price < 0) price = 0;
-                q.Price = Math.Ceiling(Math.Max(0.0, price) - 1e-9);
+                q.Price = Math.Ceiling(Math.Max(0.0, priceSum) - 1e-9);
                 q.TotalMoney = GetMoneyTotal(profile);
                 if (q.TotalMoney < (long)q.Price)
                 {
@@ -598,12 +733,12 @@ namespace InRaidRepair.Client
 
         public static float GetMaxAffordableRaw(Profile profile, Item target, RepairKit kit, ConfigData cfg)
         {
-            RepairableComponent rc;
-            if (profile == null || cfg == null || kit == null || !TryGetRepairable(target, out rc) || !MatchesKit(kit, target))
+            if (profile == null || cfg == null || kit == null)
             {
                 return 0f;
             }
-            float maxRepair = Math.Max(0f, rc.MaxDurability - rc.Durability);
+            float maxRepair = GetMaxRepair(target, RepairMethod.Kit, kit);
+            if (maxRepair <= 0.001f) return 0f;
             double factor = cfg.Kit.ConsumptionPerDurability
                             * ComputeSkillFactor(profile.Skills, TargetSkill(target), cfg);
             if (factor <= 1e-9) return maxRepair;
@@ -633,7 +768,7 @@ namespace InRaidRepair.Client
             if (method == RepairMethod.Kit)
             {
                 if (kit == null || kit.Id != quote.KitId) return "kit_reselect";
-                if (!IsOwned(profile, kit) || !MatchesKit(kit, item)) return "kit_reselect";
+                if (!IsOwned(profile, kit)) return "kit_reselect";
                 if (quote.KitCost > kit.Resource + 0.001) return "kit_insufficient";
                 kitComponent = kit.RepairKitComponent;
                 if (kitComponent == null) return "kit_reselect";
@@ -654,14 +789,21 @@ namespace InRaidRepair.Client
                 kitComponent.Resource = quote.KitResourceAfter;
             }
 
-            // Apply durability and max durability atomically in the model, then refresh views.
-            RepairableComponent rc;
-            if (!TryGetRepairable(item, out rc))
+            // Apply every part's durability/max durability, then refresh the affected item views.
+            if (quote.Parts == null || quote.Parts.Count == 0) return "zero";
+            foreach (var part in quote.Parts)
             {
-                return "unsupported";
+                RepairableComponent rc = part.Repairable;
+                if (rc == null || part.Item == null) return "unsupported";
+                if (rc.MaxDurability < part.MaxAfter - 0.01f || rc.Durability < part.DurabilityBefore - 0.01f)
+                {
+                    return "kit_reselect";
+                }
+                rc.MaxDurability = part.MaxAfter;
+                rc.Durability = part.DurabilityAfter;
+                try { part.Item.UpdateAttributes(); } catch { }
+                try { part.Item.RaiseRefreshEvent(true, false); } catch { }
             }
-            rc.MaxDurability = quote.MaxAfter;
-            rc.Durability = quote.DurabilityAfter;
             try { item.UpdateAttributes(); } catch { }
             try { item.RaiseRefreshEvent(true, false); } catch { }
             if (method == RepairMethod.Kit && kit != null)
@@ -696,9 +838,9 @@ namespace InRaidRepair.Client
                 }
             }
 
-            Dbg(string.Format("Applied {0} on {1}: raw={2:0.0} restored={3:0.0} dur {4:0.0}->{5:0.0} max {6:0.0}->{7:0.0} price={8} kit={9:0.0} xp={10:0.0}/{11:0.0}",
+            Dbg(string.Format("Applied {0} on {1}: raw={2:0.0} restored={3:0.0} dur {4:0.0}->{5:0.0} max {6:0.0}->{7:0.0} price={8} kit={9:0.0} xp={10:0.0}/{11:0.0} parts={12}",
                 method, item.Id, quote.RawRestore, quote.Restored, quote.DurabilityBefore, quote.DurabilityAfter,
-                quote.MaxBefore, quote.MaxAfter, quote.Price, quote.KitCost, quote.TargetXp, quote.IntellectXp));
+                quote.MaxBefore, quote.MaxAfter, quote.Price, quote.KitCost, quote.TargetXp, quote.IntellectXp, quote.Parts.Count));
             return null;
         }
 

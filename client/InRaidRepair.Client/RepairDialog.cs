@@ -123,9 +123,6 @@ namespace InRaidRepair.Client
                     Toast(L.T("reason_unsupported"));
                     return;
                 }
-                RepairableComponent rc;
-                if (!RepairService.TryGetRepairable(item, out rc)) { Toast(L.T("reason_unsupported")); return; }
-
                 _profile = profile;
                 _item = item;
                 _method = method;
@@ -147,7 +144,7 @@ namespace InRaidRepair.Client
                 }
                 _selectedKitId = selected != null ? selected.Id : string.Empty;
 
-                float maxRepair = Mathf.Max(0f, rc.MaxDurability - rc.Durability);
+                float maxRepair = RepairService.GetMaxRepair(item, method, method == RepairMethod.Kit ? selected : null);
                 float raw = initialRaw ?? maxRepair;
                 if (method == RepairMethod.Kit)
                 {
@@ -377,8 +374,7 @@ namespace InRaidRepair.Client
                     Close();
                     return;
                 }
-                RepairableComponent rc;
-                if (!RepairService.TryGetRepairable(_item, out rc))
+                if (!RepairService.IsSupportedItem(_item) || RepairService.GetRepairParts(_item).Count == 0)
                 {
                     Close();
                     return;
@@ -424,14 +420,13 @@ namespace InRaidRepair.Client
                 Close();
                 return;
             }
-            RepairableComponent rc;
-            if (!RepairService.TryGetRepairable(_item, out rc))
+            float nowDurability, nowMax;
+            RepairService.GetGroupDurability(_item, out nowDurability, out nowMax);
+            if (nowMax <= 0.001f || RepairService.GetRepairParts(_item).Count == 0)
             {
                 Close();
                 return;
             }
-            float maxRepair = Mathf.Max(0f, rc.MaxDurability - rc.Durability);
-            _rawRestore = Mathf.Clamp(_rawRestore, 0f, maxRepair);
             if (!IsMethodEnabled(_method, cfg))
             {
                 _method = RepairService.FirstEnabledMethod(cfg);
@@ -441,7 +436,7 @@ namespace InRaidRepair.Client
             // Title line inside the window (keeps the item name visible even if a skin hides the title bar).
             GUILayout.Label(L.DisplayName(_item) + "  ·  " + L.KindLabel(_item), _titleStyle);
             GUILayout.Label(string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.0} / {2:0.0}",
-                L.T("durability_now"), rc.Durability, rc.MaxDurability), _mutedStyle);
+                L.T("durability_now"), nowDurability, nowMax), _mutedStyle);
             GUILayout.Space(4);
 
             var kits = cfg.Kit.Enabled
@@ -468,6 +463,8 @@ namespace InRaidRepair.Client
             if (cfg.Kit.Enabled && MethodTab(RepairMethod.Kit)) { _method = RepairMethod.Kit; _actionErrorKey = null; }
             GUILayout.EndHorizontal();
             GUILayout.Space(4);
+            float maxRepair = RepairService.GetMaxRepair(_item, _method, _method == RepairMethod.Kit ? selected : null);
+            _rawRestore = Mathf.Clamp(_rawRestore, 0f, maxRepair);
 
             if (_method == RepairMethod.Kit)
             {
@@ -512,10 +509,10 @@ namespace InRaidRepair.Client
                     _actionErrorKey = null;
                 }
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(L.T("quick_25"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair * 0.25f);
-                if (GUILayout.Button(L.T("quick_50"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair * 0.50f);
-                if (GUILayout.Button(L.T("quick_75"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair * 0.75f);
-                if (GUILayout.Button(L.T("quick_100"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair);
+                if (GUILayout.Button(L.T("quick_25"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair * 0.25f, maxRepair);
+                if (GUILayout.Button(L.T("quick_50"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair * 0.50f, maxRepair);
+                if (GUILayout.Button(L.T("quick_75"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair * 0.75f, maxRepair);
+                if (GUILayout.Button(L.T("quick_100"), _buttonStyle, GUILayout.Height(28f))) SetRaw(maxRepair, maxRepair);
                 GUILayout.EndHorizontal();
             }
             GUILayout.Space(4);
@@ -584,12 +581,9 @@ namespace InRaidRepair.Client
                 GUILayout.Height(32f), GUILayout.Width(150f));
         }
 
-        private static void SetRaw(float value)
+        private static void SetRaw(float value, float maxRepair)
         {
             if (_item == null || _profile == null || Plugin.ConfigManager == null) return;
-            RepairableComponent rc;
-            if (!RepairService.TryGetRepairable(_item, out rc)) return;
-            float maxRepair = Mathf.Max(0f, rc.MaxDurability - rc.Durability);
             float v = Mathf.Clamp(Mathf.Round(value * 10f) / 10f, 0f, maxRepair);
             if (_method == RepairMethod.Kit)
             {
@@ -612,6 +606,15 @@ namespace InRaidRepair.Client
             GUILayout.BeginVertical(_boxStyle);
             GUILayout.Label(string.Format(CultureInfo.InvariantCulture, L.T("preview_after"),
                 q.DurabilityAfter, q.MaxAfter), _labelStyle);
+            if (q.Parts != null && q.Parts.Count > 1)
+            {
+                foreach (var part in q.Parts)
+                {
+                    if (part == null || part.Item == null || part.Restored <= 0.05f) continue;
+                    GUILayout.Label(string.Format(CultureInfo.InvariantCulture, L.T("preview_part"),
+                        L.DisplayName(part.Item), part.Restored, part.MaxLoss), _mutedStyle);
+                }
+            }
             GUILayout.Label(string.Format(CultureInfo.InvariantCulture, L.T("preview_actual"), q.Restored), _labelStyle);
             if (q.Method == RepairMethod.Kit)
             {

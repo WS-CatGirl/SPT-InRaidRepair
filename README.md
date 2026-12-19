@@ -10,10 +10,11 @@
 
 ## 功能一览
 
-- **可修物品**：防弹衣（护甲）、头盔、防弹插板、枪械（全部 `Weapon`；不含近战、武器配件）。只对自己携带的物品生效，位置不限：装备栏、口袋、胸挂、背包、安全箱。
+- **可修物品**：防弹衣（护甲）、头盔、面具/面罩（`FaceCover`）、防弹插板、枪械（全部 `Weapon`；不含近战、武器配件）。只对自己携带的物品生效，位置不限：装备栏、口袋、胸挂、背包、安全箱。
 - **右键菜单**：对可修物品右键，游戏原生右键菜单中的「修理」条目会变为可用；点击后打开本模组的维修窗口，由滑块选择免费、卢布或维修套组方式（不会进入原版维修流程，也不会一键修满）。
 - **滑块与实时预览**：弹出小窗口，拖动滑块选择修复量；实时显示修理后的当前耐久/上限、实际恢复量、上限损耗、卢布价格、维修套件消耗、经验与免费剩余次数/冷却。确认后立即完成，没有读条。
 - **拖拽维修套件**：把兼容的维修套件拖到可修物品上——
+  - 目标为护甲、头盔或面具/面罩时，整组一起处理：物品本体和装在它上面的可修部件（插板、面罩等）会一起计算、显示与修复；
   - 套件资源足够完全修复时，直接扣除套件资源完成整修，不弹窗；
   - 资源不足时，打开滑块窗口，修复量上限限制为套件付得起的量；完全付不起则只提示原因。
   - 带勾（战局内拾取）和不带勾（局外带入）的维修套件同样有效，只看套件类型与剩余资源。
@@ -21,10 +22,10 @@
   - **免费修理**：无经验、更高的耐久上限损耗倍率、按物品冷却、每局次数上限；
   - **卢布修理**：先扣身上的实体卢布（自动拆整叠、找零），不足再扣仓库卢布；
   - **维修套件**：扣除套件自身的维修资源（`RepairKitComponent.Resource`）；**不损耗被修物品的耐久上限**。
-- **套件对应关系**：护甲维修套件 → 护甲 / 头盔 / 防弹插板；武器维修套件 → 枪械。不能混用；以套件自身的 `CanRepair` 与策略类型为准。
+- **套件对应关系**：护甲维修套件 → 护甲 / 头盔 / 面具与面罩 / 防弹插板；武器维修套件 → 枪械。不能混用；以套件自身的 `CanRepair` 与策略类型为准。整组修理时只处理该套件能修的部件。
 - **技能**：
   - 武器保养（`WeaponTreatment`）：枪械；
-  - 轻甲（`LightVests`）或重甲（`HeavyVests`）：按护甲的 `ArmorType`（轻/重）对应；头盔与插板按自身护甲类型归类；
+  - 轻甲（`LightVests`）或重甲（`HeavyVests`）：按护甲的 `ArmorType`（轻/重）对应；头盔、面具/面罩与插板按自身护甲类型归类；
   - 智力（`Intellect`）：对全部修理提供较小的全局加成；
   - 对应技能与智力的等级共同降低上限损耗、卢布价格与套件消耗（默认合计减免上限 50%）。
 - **经验**：按实际恢复的耐久给对应技能经验；智力获得一份小额经验。每件物品每局与每局总计分别设经验上限。免费修理不给经验。
@@ -59,7 +60,7 @@
 
 ## 使用方法
 
-1. 进入战局，打开背包/装备/战利品界面并找到自己的可修物品（护甲、头盔、插板、枪械）。物品耐久不满时，右键菜单里会出现可用的原生「修理」条目。
+1. 进入战局，打开背包/装备界面并找到自己的可修物品（护甲、头盔、面具/面罩、插板、枪械）。组内任意部件耐久不满时，右键护甲/头盔/面具会整组修理；插板本身仍可单独右键修理。
 2. 左键点击「修理」：本模组会打开自己的维修窗口。窗口顶部的标签用于选择结算方式（只列已启用的方式）：
    - **免费修理**：无需卢布和套件；受冷却与每局次数限制；不给经验；上限损耗倍率为 2.0。
    - **卢布修理**：按实际恢复量与物品基础价计价；卢布不足时无法确认。
@@ -69,7 +70,7 @@
    - 实际恢复量、上限损耗、实际费用（卢布或套件资源）、可获得的经验；
    - 当前方式的限制（冷却、每局剩余次数、余额不足、套件资源不足等）。
 4. 点击「确认修理」立即生效；点击「取消」、按 `Esc` 或点击窗口外空白处关闭窗口，不扣任何东西。
-5. 也可以直接把维修套件从背包拖到可修物品上：资源够整修就直接修满并弹出提示；只够部分修理就打开滑块窗口并自动把滑块上限压到付得起的量。
+5. 也可以直接把维修套件从背包拖到可修物品上：护甲/头盔/面具会连同其上的可修部件整组处理；资源够整修就直接修满并弹出提示；只够部分修理就打开滑块窗口并自动把滑块上限压到付得起的量。
 
 ### 小提示 / 常见现象
 
@@ -103,6 +104,14 @@
 最终 `M1 = M0 − L`，`D1 = min(D0 + A, M1)`，**实际恢复量 `A = D1 − D0`**。因此免费/卢布修理在滑块拉满时，若上限因损耗下降，当前耐久会停在新上限；`A` 是最终真正恢复的耐久。维修套件的 `k = 0`，所以 `A = R`、`L = 0`。计价、经验、套件消耗都使用这个 `A`；卢布价格分母也始终使用原始模板上限 `T`。
 
 > 默认：基础损耗率 3%，免费倍率 ×2，最低保留原始上限的 10%（且至少 1 点）。只有免费与卢布修理会降低上限；套件与技能都不能让上限提高，只能减少之后的损耗。
+
+### 整组修理（多部件）
+
+- 带插板的护甲、带头盔附件的头盔、面具/面罩，都按“一整个目标”修理：候选部件是本体加上 `GetItemComponentsInChildren<RepairableComponent>()` 找到的全部可修子件；枪械只处理枪本体（不修武器配件）。
+- 各部件分别拥有自己的 `M0、D0、T`，先按上面的公式独立计算（因此每个部件的 10% 地板保护互不影响，也不会拿整组的总耐久去套单个部件），再汇总价格、套件消耗与经验。卢布价格按每个部件自己的 `Template.CreditsPrice ÷ 该部件 T × 该部件实际恢复量` 求和。
+- 滑块值 `R` 是整组的目标恢复量；按各部件当前缺失耐久占比分配到各部件（最后一部件吸收舍入误差），再各自计算实际恢复量。如果其中某部件受地板保护不能再掉上限，剩余额度仍会分配给其他部件。
+- 维修套件按 `RepairKit.CanRepair(子件)` 与套件策略类型过滤部件；套件不支持的部件会保留原样。整组修理仍不损耗任何部件的耐久上限。
+- 价格、经验上限、免费冷却/次数和经验上限键都按你右键或拖拽的目标物品（例如整件护甲）的 `Id` 计。
 
 ### 卢布价格
 
@@ -241,10 +250,10 @@ client/InRaidRepair.Client/
 
 ### 客户端侧关键点（给维护者）
 
-- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，仅当战局内、玩家自己的可修物品、耐久未满、已检查且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式，代码为独立重写。
+- 右键入口：Harmony Postfix `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive`，当战局内、配置启用、玩家自己的受支持物品组内有损坏部件且上下文不是 `RepairItemContext` 时，让原生 `EItemInfoButton.Repair` 可用（不再要求物品已检查，也不限制背包界面类型）；`BaseItemContextInteractions.ExecuteInteractionInternal` 的 Prefix 在该按钮点击时拦截并打开自己的 `RepairDialog`。菜单构建、原生「修理」按钮文案和重绘交给游戏；不新增 `DynamicContextInteraction`，不创建自定义 UGUI 按钮。该入口思路参考了旧版 In-Raid Repair 对原生 Repair 按钮的启用/拦截方式，代码为独立重写。
 - 原生拖拽使用的 `RepairItemContext` 不在此入口启用范围内；拖拽仍走 `ItemView.ProcessItem` 的自有路径。
 - 拖拽：Harmony Prefix `ItemView.ProcessItem` 在原生容器接收/取消之前处理携带的 `RepairKit`；目标物品视图由 `pointerEnter`、`pointerCurrentRaycast` 以及鼠标位置处的 `EventSystem.RaycastAll` 多路解析，优先选第一个兼容的可修目标，修复拖拽时偶尔丢失目标的问题；`CanInteract` 在兼容目标上强制返回 `true` 以允许高亮；`dragItemContext.DragCancelled()` 取消原生拖放。
-- 维修范围：`Armor`、`Headwear`、`ArmorPlate` 都继承自 `ArmoredEquipment`；枪械必须是 `Weapon`（近战 `Knife` 不继承 `Weapon`，因此被排除）。维修数据来自 `RepairableComponent.Durability/MaxDurability`。
+- 维修范围：`Armor`、`Headwear`、`ArmorPlate`、`FaceCover` 都继承自 `ArmoredEquipment`；枪械必须是 `Weapon`（近战 `Knife` 不继承 `Weapon`，因此被排除）。维修数据来自 `RepairableComponent.Durability/MaxDurability`。`RepairService.GetRepairParts` / `CollectRepairComponents` 负责护甲/头盔/面具的整组部件收集与去重，`RepairPartQuote` 保存每个部件自己的上限地板、价格、恢复量与损耗；`ComputeQuote` 汇总为整组 `RepairQuote`，`ApplyQuote` 再逐件写回。枪械只使用自身的 `RepairableComponent`。
 - 技能经验：`Skill.OnTrigger(profile.Skills.SkillProgress, amount)`；不直接改文件。运行状态只在内存中，雷同原生拖拽/菜单的对象生命周期，战局切换时 `ResetRaidState()`。
 - **不读写 `.env`、Token、玩家 profile 文件或 `items.json`。**
 
@@ -253,8 +262,8 @@ client/InRaidRepair.Client/
 - **只支持单机（离线）模式**；不承诺 Fika 联机。Fika 未安装也未测试。如果安装 Fika，本模组没有专门同步逻辑，客户端本地修改可能造成不同步；请勿在联机使用后反馈“无效”。
 - **与 SAIN、SVM、NoInsureFilter、KmyTarkovApi、ConfigurationManager 等的兼容性**：开发机环境同时装有这些模组，启动加载未报错；但没有做每个模组的专项交互回归测试。若你的组合出现冲突，请附带 `BepInEx\LogOutput.log` 与复现步骤报告。
 - **验证状态（2026-12-19）**：
-  - 已完成：服务端 Release 编译；客户端 Release 编译（右键修复版 0 错误、9 个 CS0618 警告）；服务端通过 SPT 4.1.6 ModValidator 加载并写入加载日志；客户端由 BepInEx 加载、Harmony 补丁成功应用、默认配置生成。右键修复版部署后（客户端 DLL 58,368 字节，SHA-256 `22B50C4882186562…`）在 17:01 左右的重启中成功加载（日志 `Harmony patches applied.`），启动日志无插件异常。
-  - **尚未完成**：修复后的右键入口、拖拽套件、滑块预览、三种结算、经验与卢布扣款、配置热重载/语言切换在战局内真实物品上的人工回归；原因：自动化桌面工具对游戏窗口的访问授权请求超时，未能进入战局操作。请在首次使用前按上面的「使用方法」逐项自测，并先备份存档。
+  - 已完成：服务端 Release 编译；客户端 Release 编译（多部件整组修复版 0 错误、9 个 CS0618 警告）；服务端通过 SPT 4.1.6 ModValidator 加载并写入加载日志；客户端由 BepInEx 加载、Harmony 补丁成功应用、默认配置生成。右键修复版（客户端 DLL 58,368 字节，SHA-256 `22B50C4882186562…`）在 17:01 左右成功加载；修复后的右键入口曾由用户在战局内验证：插板可右键修理、枪械拖拽可修、右键入口当时仍缺失。
+  - **本次多部件整组修复版**：新增枪械/头盔/面具右键入口、带插板护甲的整组报价与修复、部件明细预览及面具/面罩支持；客户端 DLL 60,928 字节，SHA-256 `9266585106700944…`，已重新编译并部署。17:46 的 BepInEx 日志确认 `Loading [InRaidRepair 1.0.0]`、`Harmony patches applied.` 与 KmyTarkovConfiguration 的 `CRC32:63F95BC9`，启动日志没有 InRaidRepair 异常。**尚未完成**：本次版本在战局内对枪械右键、带插板护甲整件修复、头盔/面具/面罩及多部件滑块预览的真实人工回归；自动化桌面工具对游戏窗口的访问授权请求仍然超时，未能进入战局操作。请按上面的「使用方法」自测并先备份存档。
   - 使用 `InGameStatus.InRaid` 会触发游戏程序集的 CS0618 “已过时”编译警告（9 处），目前仍能正常工作；若未来 SPT 更新引入更严格的战局判断 API，需要替换。
 - 本模组的滑块窗口为 Unity IMGUI 运行时绘制（非原生 UI Prefab），字体使用系统动态字体（微软雅黑/黑体/Arial），在 4K 或非标准 HUD 缩放下的精确外观未做广泛测试。
 - 免费冷却基于 `Time.time`（正常游戏时间），不跨战局/不跨进程持久化；重连或异常退出可能让本局免费次数重置——这是内存态设计，避免写入玩家存档。
@@ -271,4 +280,4 @@ client/InRaidRepair.Client/
 
 [MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`。
 
-本模组的右键入口思路参考了旧版 In-Raid Repair（Kirisame dish）对原生 Repair 按钮的启用与拦截机制；代码、规则与界面均为独立设计与重写，未复制其源码或二进制文件。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。
+本模组参考了 [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair)（旧版 In-Raid Repair v1.1.1，作者 Kirisame dish）：右键入口沿用“让原生 Repair 按钮重新可用并拦截其执行”的思路，规则、整组修复模型、界面与代码均为独立设计与重写，没有复制其源码或二进制文件。`Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`。工程约定与结构仅借鉴了作者自己的 SPT-NoInsureFilter、SPT-NoMagDebuff 等仓库。游戏与 SPT 的版权归各自权利人所有。

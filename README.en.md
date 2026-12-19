@@ -10,10 +10,11 @@ An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), designed independe
 
 ## Features
 
-- **Repairable items:** body armor, helmets, ballistic plates and firearms (all `Weapon` types; no melee, no weapon attachments). Only items you carry can be repaired, wherever they are: equipment slots, pockets, tactical rig, backpack or secure container.
+- **Repairable items:** body armor, helmets, face covers (`FaceCover`), ballistic plates and firearms (all `Weapon` types; no melee, no weapon attachments). Only items you carry can be repaired, wherever they are: equipment slots, pockets, tactical rig, backpack or secure container.
 - **Right-click menu:** right-click a repairable item and the game's own **Repair** entry becomes available in the native context menu. Clicking it opens this mod's repair dialog, where a slider and method tabs select Free, Roubles or Repair kit (the native repair flow is never entered, and nothing is repaired instantly to full).
 - **Slider with live preview:** a small window lets you choose how much to restore. It previews the resulting durability/max durability, actual restored amount, max-durability loss, rouble price, repair-kit consumption, XP and free-repair uses/cooldown. Confirming applies the repair immediately — no channeling.
 - **Drag a repair kit onto an item:**
+  - For armor, helmets and face covers the whole group is handled: the item itself plus every damaged repairable part attached to it (plates, face shields, etc.) is quoted, previewed and repaired together.
   - If the kit has enough resource for a full repair, the item is fully repaired at once and the kit resource is deducted (no dialog).
   - If not, the slider dialog opens with the maximum capped at what the kit can afford; if nothing is affordable, a toast explains why.
   - Found-in-raid (FiR) and brought-in repair kits both work; only kit type and remaining resource matter.
@@ -21,10 +22,10 @@ An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), designed independe
   - **Free repair:** no XP, higher max-durability loss multiplier, per-item cooldown and per-raid use cap.
   - **Roubles:** spends carried physical rouble stacks first (splitting stacks and giving change automatically), then stash roubles if needed.
   - **Repair kit:** consumes the kit's own `RepairKitComponent.Resource`; **it never lowers the target's max durability**.
-- **Kit compatibility:** armor repair kits → body armor / helmets / ballistic plates; weapon repair kits → firearms. Kits cannot be mixed; the kit's own `CanRepair` and repair strategy types are checked.
+- **Kit compatibility:** armor repair kits → body armor / helmets / face covers / ballistic plates; weapon repair kits → firearms. Kits cannot be mixed; the kit's own `CanRepair` and repair strategy types are checked. Group repairs only process parts the kit is compatible with.
 - **Skills:**
   - Weapon Maintenance (`WeaponTreatment`): firearms.
-  - Light Vests (`LightVests`) or Heavy Vests (`HeavyVests`): chosen from the armor's `ArmorType` (light/heavy); helmets and plates use their own armor type.
+  - Light Vests (`LightVests`) or Heavy Vests (`HeavyVests`): chosen from the armor's `ArmorType` (light/heavy); helmets, face covers and plates use their own armor type.
   - Intellect (`Intellect`): a small global bonus for all repairs.
   - The relevant skill and Intellect levels together reduce max-durability loss, rouble price and kit consumption (default combined cap: 50%).
 - **XP:** the relevant skill gains XP based on actual durability restored; Intellect gains a smaller share. Per-item per-raid and total per-raid XP caps apply. Free repair gives no XP.
@@ -59,7 +60,7 @@ The mod adds no custom fields to `items.json` or player saves, so there is no da
 
 ## Usage
 
-1. In a raid, open the inventory/equipment/loot UI and find a repairable item you own (armor, helmet, plate, firearm). If durability is below max, the native **Repair** entry becomes available in its right-click menu.
+1. In a raid, open the inventory/equipment UI and find a repairable item you own (armor, helmet, face cover, plate, firearm). If any part of the group is below max durability, right-clicking the armor/helmet/face cover repairs the group; each plate can still be right-clicked and repaired on its own.
 2. Left-click **Repair**: this mod opens its own repair dialog. The tabs at the top choose the settlement method (enabled methods only):
    - **Free repair** — no roubles or kit needed; subject to cooldown and per-raid uses; no XP; 2.0× max-durability loss multiplier.
    - **Rouble repair** — priced from actual restored durability and the item's base price; disabled when you cannot afford it.
@@ -69,7 +70,7 @@ The mod adds no custom fields to `items.json` or player saves, so there is no da
    - actual restored amount, max-durability loss, price (roubles or kit resource) and XP;
    - current method restrictions (cooldown, remaining free uses, insufficient money or kit resource).
 4. Click **Confirm repair** to apply instantly. **Cancel**, `Esc` or clicking outside the window closes it without spending anything.
-5. Alternatively, drag a repair kit from your backpack onto a compatible item: enough resource for a full repair applies immediately with a toast; partial resource opens the slider capped to what is affordable.
+5. Alternatively, drag a repair kit from your backpack onto a compatible item: armor, helmets and face covers include their repairable attached parts as one group; enough resource for a full repair applies immediately with a toast; partial resource opens the slider capped to what is affordable.
 
 ### Tips / common observations
 
@@ -103,6 +104,14 @@ The loss is charged on the **actual durability restored `A`**. Solve the equilib
 Finally `M1 = M0 − L`, `D1 = min(D0 + A, M1)`, and the **actual restored amount `A = D1 − D0`**. So when a Free or Roubles repair is dragged to the maximum and the max drops from this loss, current durability stops at the new max; `A` is the durability actually restored. For repair kits `k = 0`, so `A = R` and `L = 0`. Pricing, XP and kit consumption all use this `A`; the rouble price denominator is always the original template max `T`.
 
 > Defaults: base loss 3%, free ×2, minimum retained 10% of original template max (at least 1 point). Only Free and Roubles repairs lower max durability; kits and skills never raise it, they only reduce future loss.
+
+### Group repairs (multiple parts)
+
+- Armor with plates, helmets with attachments, and face covers are repaired as one whole target: the candidates are the item itself plus every repairable child component returned by `GetItemComponentsInChildren<RepairableComponent>()`. Firearms only repair the gun itself, never weapon attachments.
+- Every part keeps its own `M0`, `D0` and `T` and goes through the formula above independently, so the 10% floor protects each part separately instead of being computed from the group's total durability. Prices, kit consumption and XP are then summed. Rouble price uses `part.Template.CreditsPrice ÷ that part's T × that part's actual restored amount` for each part.
+- The slider value `R` is the group's requested restore amount. It is split across parts in proportion to their current missing durability (the last part absorbs rounding) before each part's actual restore is computed. If one part hits its max-durability floor, its remaining quota is available to the other parts.
+- Repair kits filter parts with `RepairKit.CanRepair(child)` and the kit's strategy types; parts the kit cannot repair stay untouched. Group kit repairs still never reduce any part's max durability.
+- Price, XP caps, free cooldown/uses and the XP-cap key are based on the Id of the item you clicked or dragged onto (for example the whole armor item).
 
 ### Rouble price
 
@@ -241,10 +250,10 @@ client/InRaidRepair.Client/
 
 ### Client internals (for maintainers)
 
-- Right-click entry: Harmony postfixes on `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive` make the native `EItemInfoButton.Repair` available only in a raid, for the player's own non-full repairable item, once examined, and only when the context is not `RepairItemContext`. A prefix on `BaseItemContextInteractions.ExecuteInteractionInternal` intercepts a click on that button and opens our own `RepairDialog`. The native menu builds, labels and redraws the entry; no `DynamicContextInteraction` is added and no custom UGUI button is created. The entry approach was informed by how the old In-Raid Repair enabled and intercepted the native Repair button; the code here was independently rewritten.
+- Right-click entry: Harmony postfixes on `ItemContextInteractionsSwitcher.IsActive` / `IsInteractive` make the native `EItemInfoButton.Repair` available when in a raid, the mod is enabled, the player's own supported item group has a damaged part and the context is not `RepairItemContext`. Examination and inventory-screen kind are no longer required. A prefix on `BaseItemContextInteractions.ExecuteInteractionInternal` intercepts a click on that button and opens our own `RepairDialog`. The native menu builds, labels and redraws the entry; no `DynamicContextInteraction` is added and no custom UGUI button is created. The entry approach was informed by how the old In-Raid Repair enabled and intercepted the native Repair button; the code here was independently rewritten.
 - The native drag context `RepairItemContext` is deliberately excluded from this entry; dragging still uses our own `ItemView.ProcessItem` path.
 - Dragging: a Harmony prefix on `ItemView.ProcessItem` handles a carried `RepairKit` before the native accept/cancel flow. The target item view is resolved from `pointerEnter`, `pointerCurrentRaycast` and `EventSystem.RaycastAll` at the pointer position; the first compatible repairable target wins, fixing occasional lost targets while dragging. `CanInteract` returns `true` for compatible targets to show the highlight; `dragItemContext.DragCancelled()` cancels the native drag.
-- Supported types: `Armor`, `Headwear`, `ArmorPlate` all derive from `ArmoredEquipment`; firearms must be `Weapon` (`Knife` does not derive from `Weapon`, so melee is excluded). Durability comes from `RepairableComponent.Durability` / `MaxDurability`.
+- Supported types: `Armor`, `Headwear`, `ArmorPlate` and `FaceCover` all derive from `ArmoredEquipment`; firearms must be `Weapon` (`Knife` does not derive from `Weapon`, so melee is excluded). Durability comes from `RepairableComponent.Durability` / `MaxDurability`. `RepairService.GetRepairParts` / `CollectRepairComponents` collect and deduplicate the group for armor, helmets and face covers; `RepairPartQuote` stores each part's own max-durability floor, price, restore and loss; `ComputeQuote` aggregates them into the group `RepairQuote`, and `ApplyQuote` writes each part back. Firearms only use their own `RepairableComponent`.
 - Skill XP: `Skill.OnTrigger(profile.Skills.SkillProgress, amount)`; no direct file writes. Runtime state is memory-only; `ResetRaidState()` is called on raid transitions.
 - **Never reads or writes `.env`, tokens, player profile files or `items.json`.**
 
@@ -253,8 +262,8 @@ client/InRaidRepair.Client/
 - **Single-player (offline) only.** Fika is neither installed nor tested; there is no dedicated multiplayer sync, so local client-side changes might desync under Fika. Do not expect it to work there.
 - **Compatibility with SAIN, SVM, NoInsureFilter, KmyTarkovApi, ConfigurationManager, etc.:** those mods were installed on the development machine and startup loaded without plugin errors, but no per-mod interaction regression was done. If a conflict appears, include `BepInEx\LogOutput.log` and reproduction steps.
 - **Verification status (2026-12-19):**
-  - Done: Release builds for server and client (right-click fix: 0 errors, 9 CS0618 warnings); server loaded by the SPT 4.1.6 ModValidator with a load log; client loaded by BepInEx with Harmony patches applied and default config generated. The deployed right-click fix (client DLL 58,368 bytes, SHA-256 `22B50C4882186562…`) loaded successfully around 17:01 on 2026-12-19 (`Harmony patches applied.`), with no plugin exceptions at startup.
-  - **Not yet done:** in-raid regression on real items after the fix for the right-click entries, kit dragging, slider preview, all three payment methods, XP and rouble deductions, hot reload and language switching. The automated desktop access request for the game window timed out, so no raid could be entered for UI exercising. Please self-test using the Usage steps before relying on it, and back up saves first.
+  - Done: Release builds for server and client (group-repair build: 0 errors, 9 CS0618 warnings); server loaded by the SPT 4.1.6 ModValidator with a load log; client loaded by BepInEx with Harmony patches applied and default config generated. The previous right-click build (client DLL 58,368 bytes, SHA-256 `22B50C4882186562…`) loaded successfully around 17:01. The user then checked it in a real raid: plates showed the right-click entry and could be repaired, and dragging a kit onto a gun worked; the gun right-click entry was still missing at that point.
+  - **This group-repair build:** adds right-click entries for firearms/helmets/face covers, whole-group quotes and repairs for armor with plates, per-part preview and face-cover support; the client DLL is 60,928 bytes, SHA-256 `9266585106700944…`, and was rebuilt and deployed. The 17:46 BepInEx log confirms `Loading [InRaidRepair 1.0.0]`, `Harmony patches applied.` and KmyTarkovConfiguration `CRC32:63F95BC9`, with no InRaidRepair exceptions at startup. **Not yet done:** manual in-raid regression of the firearm right-click route, whole-armor repair with plates, helmets/face covers and multi-part slider preview. The automated desktop tool's access request for the game window timed out again, so no raid could be entered for this build. Please self-test using the Usage steps and back up saves first.
 - Using `InGameStatus.InRaid` triggers the assembly's CS0618 obsolescence warnings (9 occurrences); it still works for now, but should be replaced if a stricter SPT API appears.
 - The slider window is drawn with Unity IMGUI at runtime (not a native UI prefab) using OS dynamic fonts (Microsoft YaHei / SimHei / Arial). Exact appearance at 4K or non-standard HUD scaling was not widely tested.
 - Free cooldown uses `Time.time` and is memory-only (not across raids/processes); a reconnect or abnormal exit can reset the current raid's free counters. This is deliberate to avoid writing custom fields into player saves.
@@ -271,4 +280,4 @@ client/InRaidRepair.Client/
 
 [MIT](LICENSE) © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`.
 
-The right-click entry approach was informed by how the old In-Raid Repair (Kirisame dish) mod enables and intercepts the native Repair button. The code, rules and UI are independently designed and rewritten, with no source or binary copied from it. Project conventions and layout were only informed by the author's own SPT-NoInsureFilter and SPT-NoMagDebuff repositories. Game and SPT rights belong to their respective owners.
+This mod references [WYYQWQ-1 / InRaidRepair](https://github.com/WYYQWQ-1/InRaidRepair) (the older In-Raid Repair v1.1.1 by Kirisame dish): the right-click route keeps the idea of re-enabling the native Repair button and intercepting its execution; the rules, group-repair model, UI and code here are independently designed and rewritten, without copying its source or binaries. `Reference: logic inspired by WYYQWQ-1 / InRaidRepair (In-Raid Repair by Kirisame dish)`. Project conventions and layout were only informed by the author's own SPT-NoInsureFilter and SPT-NoMagDebuff repositories. Game and SPT rights belong to their respective owners.

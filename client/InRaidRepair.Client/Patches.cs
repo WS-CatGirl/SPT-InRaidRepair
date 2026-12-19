@@ -30,22 +30,12 @@ namespace InRaidRepair.Client
 
             ItemContext context = switcher._itemContext;
             if (context == null || context is RepairItemContext) return false;
-            if (!switcher.Examined || switcher.BadContextType) return false;
 
             Item item = switcher._item;
             if (item == null) return false;
             ItemUiContext ui = switcher._uiContext != null ? switcher._uiContext : ItemUiContext.Instance;
             Profile profile = RepairService.GetProfile(ui);
             if (profile == null || !RepairService.CanOfferRepair(profile, item, cfg)) return false;
-
-            try
-            {
-                if (!item.ItemInteractionButtons.Contains(EItemInfoButton.Repair)) return false;
-            }
-            catch
-            {
-                return false;
-            }
             return true;
         }
     }
@@ -208,9 +198,8 @@ namespace InRaidRepair.Client
                 if (!RepairService.CanOfferRepair(profile, target, cfg)) return true;
                 if (!RepairService.MatchesKit(kit, target)) return true;
 
-                RepairableComponent rc;
-                if (!RepairService.TryGetRepairable(target, out rc)) return true;
-                float maxRepair = Mathf.Max(0f, rc.MaxDurability - rc.Durability);
+                float maxRepair = RepairService.GetMaxRepair(target, RepairMethod.Kit, kit);
+                if (maxRepair <= 0.001f) return true;
                 var quote = RepairService.ComputeQuote(target, RepairMethod.Kit, maxRepair, kit, profile, cfg);
                 if (quote.CanApply)
                 {

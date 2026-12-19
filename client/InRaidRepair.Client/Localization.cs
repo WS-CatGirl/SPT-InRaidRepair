@@ -46,6 +46,7 @@ namespace InRaidRepair.Client
                 case "quick_100": return IsChinese ? "最大" : "Max";
                 case "preview_after": return IsChinese ? "修复后：耐久 {0:0.0} / 上限 {1:0.0}" : "After: durability {0:0.0} / max {1:0.0}";
                 case "preview_actual": return IsChinese ? "实际恢复：+{0:0.0}" : "Actual restore: +{0:0.0}";
+                case "preview_part": return IsChinese ? "  · {0}: +{1:0.0} 耐久，上限 -{2:0.0}" : "  · {0}: +{1:0.0} durability, max -{2:0.0}";
                 case "preview_maxloss": return IsChinese ? "耐久上限损耗：-{0:0.0}" : "Max durability loss: -{0:0.0}";
                 case "preview_price": return IsChinese ? "花费：{0} ₽" : "Cost: {0} ₽";
                 case "preview_free": return IsChinese ? "花费：0 ₽（免费）" : "Cost: 0 ₽ (free)";
@@ -84,6 +85,7 @@ namespace InRaidRepair.Client
                 case "kind_armor": return IsChinese ? "护甲" : "Body armor";
                 case "kind_helmet": return IsChinese ? "头盔" : "Helmet";
                 case "kind_plate": return IsChinese ? "防弹插板" : "Ballistic plate";
+                case "kind_face": return IsChinese ? "面具/面罩" : "Face cover";
                 case "kind_weapon": return IsChinese ? "枪械" : "Firearm";
                 case "kind_unknown": return IsChinese ? "物品" : "Item";
                 default: return key;
@@ -93,6 +95,7 @@ namespace InRaidRepair.Client
         public static string KindLabel(Item item)
         {
             if (item is Headwear) return T("kind_helmet");
+            if (item is FaceCover) return T("kind_face");
             if (item is ArmorPlate) return T("kind_plate");
             if (item is Armor) return T("kind_armor");
             if (item is Weapon) return T("kind_weapon");
