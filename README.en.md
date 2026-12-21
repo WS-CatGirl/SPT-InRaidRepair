@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Contributing & referencing](Contribution.md) · [MIT License](LICENSE)
 
-An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), written and maintained by 白丝小猫娘 and independently implemented. The design was informed by the earlier In-Raid Repair project; see [License, references and special thanks](#license-references-and-special-thanks). It does not modify `items.json`, item templates, traders or player save files; all gameplay runs client-side and reuses the game's own durability, repair-kit, skill and rouble data.
+An in-raid repair mod for **SPT 4.1.6** (Escape from Tarkov), written and maintained by WS-CatGirl (路边一只萝莉控芙芙) and independently implemented. The design was informed by the earlier In-Raid Repair project; see [License, references and special thanks](#license-references-and-special-thanks). It does not modify `items.json`, item templates, traders or player save files; all gameplay runs client-side and reuses the game's own durability, repair-kit, skill and rouble data.
 
 > UI languages: Simplified Chinese / English (follows the game language automatically).
 >
@@ -289,7 +289,7 @@ client/InRaidRepair.Client/
 ### How this project was developed
 
 - AI agents (AI coding assistants running in the DeepSeek Harness environment) took part in requirements analysis, investigation of local APIs and reference source code, comparison of designs, drafting and editing code and documentation, static review, and some Git commit, push and pull-request assistance.
-- The maintainer, 白丝小猫娘, set the goals and constraints, authorised and bounded use of reference material, chose the requirements, ran actual in-raid checks, reviewed the results, and made the merge and release decisions.
+- The maintainer, WS-CatGirl (路边一只萝莉控芙芙), set the goals and constraints, authorised and bounded use of reference material, chose the requirements, ran actual in-raid checks, reviewed the results, and made the merge and release decisions.
 - Attribution, acknowledgement and licence notes for the upstream In-Raid Repair project appear in the next section and in [Contribution.md](Contribution.md). AI assistance does not change that attribution, and the upstream authors do not endorse this project.
 
 ### About the code and content
@@ -312,7 +312,7 @@ client/InRaidRepair.Client/
 
 ## License, references and special thanks
 
-This project is released under the [MIT License](LICENSE), Copyright © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`.
+This project is released under the [MIT License](LICENSE), Copyright © 2026 WS-CatGirl (路边一只萝莉控芙芙).
 
 ### Reference project
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// SPDX-FileCopyrightText: 2026 白丝小猫娘 <whitesocks_crs@outlook.com>
+// SPDX-FileCopyrightText: 2026 WS-CatGirl（路边一只萝莉控芙芙）
 
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
@@ -40,7 +40,7 @@ public class InRaidRepairMetadata : IModMetadata
 {
     public string ModGuid { get; init; } = "com.whitesocks.inraidrepair";
     public string Name { get; init; } = "InRaidRepair";
-    public string Author { get; init; } = "白丝小猫娘 <whitesocks_crs@outlook.com>";
+    public string Author { get; init; } = "WS-CatGirl（路边一只萝莉控芙芙）<whitesocks_crs@outlook.com>";
     public List<string> Contributors { get; init; } = [];
     public SemanticVersioning.Version Version { get; init; } = SemanticVersioning.Version.Parse("1.0.0");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");

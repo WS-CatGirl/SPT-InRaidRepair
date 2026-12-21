@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [贡献与参考指南](Contribution.md) · [许可证 MIT](LICENSE)
 
-适用于 **SPT 4.1.6** 的《逃离塔科夫》战局内维修模组，由白丝小猫娘编写与维护。它不会修改 `items.json`、物品模板、商人或玩家存档文件；所有玩法都在客户端完成，并沿用游戏自身的耐久/维修套件/技能/卢布数据。
+适用于 **SPT 4.1.6** 的《逃离塔科夫》战局内维修模组，由 WS-CatGirl（路边一只萝莉控芙芙）编写与维护。它不会修改 `items.json`、物品模板、商人或玩家存档文件；所有玩法都在客户端完成，并沿用游戏自身的耐久/维修套件/技能/卢布数据。
 
 > 界面语言：简体中文 / English（自动跟随游戏语言）。
 >
@@ -289,7 +289,7 @@ client/InRaidRepair.Client/
 ### 开发方式
 
 - 本项目的开发过程使用了 AI Agent（DeepSeek Harness 环境中的 AI 编程助手），参与需求梳理、本机 API 与参考源码调研、方案比较、代码与文档的编写和修改、静态审查，以及部分 Git 提交、推送与 PR 协助。
-- 项目的目标与规则、参考仓库的使用边界、需求取舍、实际战局测试、人工复核、合并与发布决定由维护者白丝小猫娘负责。
+- 项目的目标与规则、参考仓库的使用边界、需求取舍、实际战局测试、人工复核、合并与发布决定由维护者 WS-CatGirl（路边一只萝莉控芙芙）负责。
 - 对上游 In-Raid Repair 的参考、致谢与许可说明见下一节及 [Contribution.md](Contribution.md)。AI Agent 不会改变这些归属，也不代表上游作者对本项目的认可。
 
 ### 关于代码与内容
@@ -312,7 +312,7 @@ client/InRaidRepair.Client/
 
 ## 许可、参考来源与特别感谢
 
-本项目以 [MIT License](LICENSE) 发布，Copyright © 2026 白丝小猫娘 `<whitesocks_crs@outlook.com>`。
+本项目以 [MIT License](LICENSE) 发布，Copyright © 2026 WS-CatGirl（路边一只萝莉控芙芙）。
 
 ### 参考项目
 
